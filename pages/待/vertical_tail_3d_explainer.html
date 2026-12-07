@@ -1,0 +1,366 @@
+<!doctype html>
+<!-- Flight dynamics spatial explainer. Story: body geometry → stability-axis projections
+→ convective sidewash lag → one force at the fin → rolling and yawing moment.
+World: right-handed body x forward, y right, z down. Camera only observes.
+Colors: ink/navy aircraft, blue reference, teal d, amber h, magenta Y, violet moments.
+One physical state drives all geometry, numerical values and the five step handoffs. -->
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>垂尾侧洗时滞 · 三维飞行动力学</title>
+<style>
+:root{--bg:#eef2f4;--paper:#fff;--ink:#172d40;--sub:#52697b;--line:#d8e2e8;--blue:#2768a3;--teal:#087f83;--amber:#b66b13;--mag:#b33977;--violet:#7352a7;--light:#f5f8fa;--shadow:0 8px 25px #193c5510}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 "PingFang SC","Microsoft YaHei",system-ui,sans-serif}button,input{font:inherit}button{cursor:pointer}button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid #6ab6e1;outline-offset:2px}
+.shell{max-width:1440px;margin:auto;padding:24px 28px 32px}.mast{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #bfcdd7;padding-bottom:12px;gap:12px}.brand{display:flex;align-items:center;gap:10px;font-weight:750;letter-spacing:.09em;font-size:12px}.mark{width:32px;height:32px;border-radius:7px;background:#173b56;display:grid;place-items:center;color:#fff}.edition{font:600 11px/1.4 system-ui;color:var(--sub);letter-spacing:.12em;text-align:right}.headline{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;margin:20px 0 18px}h1{font-size:clamp(24px,3vw,38px);line-height:1.18;letter-spacing:-.035em;margin:0 0 7px;font-weight:800}h1 span{color:#2768a3}.subtitle{margin:0;color:var(--sub);font-size:14px}.pill{border:1px solid #b7cbd8;border-radius:30px;color:#3a5e78;font-size:12px;padding:6px 11px;white-space:nowrap}
+.steps{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px;margin-bottom:14px}.step{position:relative;border:1px solid var(--line);background:#f9fbfc;color:#52697b;padding:10px 9px;text-align:left;border-radius:9px;min-height:61px;transition:none;display:flex;align-items:center;gap:9px}.step .num{display:grid;place-items:center;border-radius:50%;width:27px;height:27px;flex:none;background:#e6edf2;color:#42657b;font:700 12px system-ui}.step .stxt{font-size:13px;font-weight:700;line-height:1.35}.step small{font-size:10px;display:block;font-weight:500;letter-spacing:.04em;margin-top:3px}.step.done{border-color:#acc7d2}.step.active{background:#173b56;border-color:#173b56;color:white}.step.active .num{background:#e2f0fa;color:#173b56}.step.active small{color:#c9dce8}
+.workspace{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(300px,1fr);gap:14px;align-items:start;grid-template-areas:"scene aside" "detail aside";grid-template-rows:auto 1fr}.workspace>section.panel{grid-area:scene}.workspace>aside{grid-area:aside}.workspace>.lower{grid-area:detail;margin-top:0;grid-template-columns:minmax(0,1fr)}.panel{border:1px solid var(--line);border-radius:12px;background:var(--paper);box-shadow:var(--shadow);overflow:hidden}.sceneHead{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px 15px;border-bottom:1px solid var(--line)}.eyebrow{font:700 10px/1.4 system-ui;letter-spacing:.13em;color:#547386;text-transform:uppercase}.sceneHead strong{display:block;font-size:15px;margin-top:2px}.views{display:flex;flex-wrap:wrap;gap:5px;justify-content:flex-end}.btn{border:1px solid #c8d7e1;background:white;color:var(--ink);padding:6px 10px;border-radius:6px;font-size:12px;font-weight:650;white-space:nowrap;line-height:1.5}.btn:hover{background:#eef5f8}.btn.sel{background:#e1edf5;border-color:#91b6cf;color:#23567c}.btn.primary{background:#173b56;color:white;border-color:#173b56}.btn:disabled{opacity:.4;cursor:not-allowed}.stageCanvas{position:relative;background:radial-gradient(ellipse at 50% 46%,#fdfefe 12%,#eaf1f5 100%);overflow:hidden}.stageCanvas:before{content:"";position:absolute;inset:0;pointer-events:none;background-image:radial-gradient(#96afc133 0.7px,transparent .7px);background-size:19px 19px;mask-image:linear-gradient(0deg,#000,transparent 80%)}canvas{display:block;width:100%}#world{height:clamp(345px,38vw,520px);touch-action:none;cursor:grab;position:relative}#world:active{cursor:grabbing}.canvasNote{position:absolute;left:12px;bottom:9px;background:#ffffffcf;border:1px solid #d8e2e8;color:var(--sub);border-radius:5px;font-size:10px;line-height:1.45;padding:4px 7px;pointer-events:none}.zoomBtns{position:absolute;right:10px;bottom:9px;display:flex;gap:4px}.zoomBtns .btn{min-width:30px;padding:3px 7px}
+.legend{display:flex;flex-wrap:wrap;gap:7px 13px;align-items:center;padding:10px 14px;border-top:1px solid var(--line);font-size:11px;color:#536c7d}.key{display:inline-flex;gap:5px;align-items:center;white-space:nowrap}.sw{height:3px;width:18px;border-radius:2px;background:var(--c)}.sw.dash{background:repeating-linear-gradient(90deg,var(--c) 0 5px,transparent 5px 8px)}.key.future{opacity:.32}
+.transport{padding:12px 14px;border-top:1px solid var(--line);background:#f7fafc}.transportTop{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.transportTop .phase{margin-left:auto;font-size:12px;font-weight:650;color:var(--sub)}.seekRow{display:flex;align-items:center;gap:9px;margin-top:9px}.seekRow input{flex:1;min-width:0}.seekRow small{font-variant-numeric:tabular-nums;color:var(--sub);width:53px;text-align:right}.speed{font-size:11px;color:var(--sub);display:flex;align-items:center;gap:4px}.speed select{font:inherit;background:white;border:1px solid var(--line);border-radius:4px;padding:4px}input[type=range]{accent-color:#2768a3;width:100%;cursor:pointer}
+.lesson{padding:17px 18px 16px}.lesson h2{font-size:22px;line-height:1.3;margin:7px 0 8px}.lesson p{margin:8px 0;color:var(--sub);font-size:13px}.stageTag{color:#2768a3;font-size:11px;font-weight:750;letter-spacing:.08em}.equations{display:grid;gap:8px;margin:14px 0}.eq{padding:11px 12px;border:1px solid #dbe6ec;border-left:3px solid var(--accent,#2768a3);border-radius:7px;background:#f7fafc;overflow-wrap:anywhere}.eq .math{font-family:Cambria,"Times New Roman",serif;font-size:clamp(17px,1.55vw,23px);line-height:1.7;letter-spacing:-.02em}.math sub{font-size:.68em;vertical-align:-.29em}.math sup{font-size:.65em}.frac{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;line-height:1.15;margin:0 3px;white-space:nowrap}.frac>span:first-child{border-bottom:1px solid currentColor;padding:0 4px 3px}.frac>span:last-child{padding:2px 4px 0}.term{font:inherit;color:var(--tc,#2768a3);background:none;border:none;border-bottom:1px dashed currentColor;padding:0 1px;cursor:pointer}.term:hover,.term.on{background:#dceaf3;border-radius:3px}.eqnote{font-size:11px;color:var(--sub);margin-top:4px}.result{display:flex;align-items:baseline;justify-content:space-between;gap:5px;margin:12px 0 2px;padding:10px 0;border-top:1px solid var(--line);font-size:13px;font-weight:700}.result strong{font:700 26px/1 system-ui;font-variant-numeric:tabular-nums;color:var(--accent,#2768a3)}.result small{font-size:11px;color:var(--sub)}.why{border-left:2px solid #95b6c6;padding-left:10px;font-size:13px;color:#36566b;margin:13px 0 0}.handoff{display:flex;gap:8px;margin-top:12px;border-top:1px solid var(--line);padding-top:10px;color:#52697b;font-size:11px}.handoff b{color:#173b56;flex:none}
+.parameters{border-top:1px solid var(--line);padding:14px 18px;background:#fcfdfe}.parameters h3,.smallHead h3{margin:0;font-size:15px}.param{margin:13px 0}.param label{display:flex;justify-content:space-between;gap:6px;font-size:13px;font-weight:650}.param output{color:#245c83;font-variant-numeric:tabular-nums}.param input{margin:5px 0 0}.param small{color:var(--sub);font-size:11px;display:flex;justify-content:space-between}.experiments{display:flex;flex-wrap:wrap;gap:6px;margin:11px 0 0}.experiments .btn{font-size:11px;padding:5px 7px}.live{border-top:1px solid var(--line);padding:13px 18px}.readouts{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:7px}.readout{border:1px solid var(--line);border-radius:6px;padding:8px 7px}.readout span{color:var(--sub);font-size:10px;display:block}.readout b{display:block;font:700 16px/1.5 system-ui;font-variant-numeric:tabular-nums;letter-spacing:-.03em}.lower{margin-top:14px;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:14px}.smallHead{padding:12px 14px;border-bottom:1px solid var(--line)}.smallHead p{color:var(--sub);margin:3px 0 0;font-size:11px}#sectionCanvas{height:290px;background:linear-gradient(140deg,#fbfdff,#f3f7f9)}#lagCanvas{height:290px;background:#fbfdff}.under{padding:10px 14px;font-size:12px;color:var(--sub);border-top:1px solid var(--line)}.under strong{color:var(--ink)}.projectionValues{display:grid;grid-template-columns:1fr 1fr;gap:10px;font-variant-numeric:tabular-nums}.projectionValues div{border-left:3px solid var(--c);padding-left:8px}.projectionValues b{display:block;color:var(--c);font-size:14px}.footnotes{margin-top:14px;padding:14px 18px;color:var(--sub);font-size:12px}.footnotes summary{cursor:pointer;font-weight:700;color:var(--ink)}.footnotes h4{margin:14px 0 5px;color:var(--ink)}.footnotes p{margin:6px 0}.footnotes code{font-size:11px}.tablewrap{overflow-x:auto}table{border-collapse:collapse;width:100%;min-width:550px}th,td{padding:7px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}th{color:#28475e}.footer{display:flex;justify-content:space-between;border-top:1px solid #c5d1d9;margin-top:18px;padding-top:12px;font-size:11px;letter-spacing:.03em;color:#547386;gap:10px}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}
+@media(max-width:950px){.shell{padding:16px}.workspace{grid-template-columns:minmax(0,1.45fr) minmax(280px,1fr)}.step .stxt{font-size:12px}.step small{display:none}.step{min-height:50px;padding:8px 6px}.step .num{width:23px;height:23px}.sceneHead{flex-wrap:wrap}.views{justify-content:flex-start}}
+@media(max-width:730px){.shell{padding:12px 10px 22px}.headline{margin:15px 0 13px;align-items:flex-start}.headline .pill{display:none}.edition{font-size:9px}.brand{font-size:10px}.steps{gap:4px;margin-bottom:10px}.step{flex-direction:column;gap:4px;align-items:center;text-align:center;min-height:67px;padding:7px 2px}.step .stxt{font-size:11px}.workspace,.lower{grid-template-columns:minmax(0,1fr);gap:10px}.workspace{grid-template-areas:"scene" "aside" "detail";grid-template-rows:auto auto auto}.sceneHead{padding:10px 11px}.views .btn{font-size:11px;padding:5px 7px}#world{height:350px}.canvasNote{font-size:9px;max-width:235px;left:7px}.legend{font-size:10px;padding:8px 10px;gap:5px 8px}.transport{padding:10px}.transportTop .btn{padding:5px 7px}.transportTop .phase{font-size:10px}.lesson{padding:14px}.eq .math{font-size:21px}.parameters,.live{padding:12px 14px}.lower{margin-top:10px}#sectionCanvas,#lagCanvas{height:280px}.projectionValues{gap:7px}.projectionValues b{font-size:13px}.footer{font-size:10px}.subtitle{font-size:12px}.footnotes{padding:12px}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="shell">
+<header class="mast"><div class="brand"><span class="mark"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 16 21 7l-6 10-3-3-5 5 1-5z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="m8 14 13-7" stroke="currentColor" stroke-width="1.2"/></svg></span>飞行力学 · AERODYNAMICS LAB</div><div class="edition">INTERACTIVE ATLAS / 01<br>横侧向动导数</div></header>
+<div class="headline"><div><h1>从一股侧力到<span>两个力矩</span></h1><p class="subtitle">垂尾侧洗时滞 · 关于侧滑角变化率 β̇ 的三个动导数</p></div><span class="pill">3D / 离线交互课件</span></div>
+<nav class="steps" id="steps" aria-label="教学步骤"></nav>
+<main class="workspace">
+<section class="panel">
+<div class="sceneHead"><div><div class="eyebrow">01 / Spatial model</div><strong id="sceneTitle">飞机、质心和垂尾</strong></div><div class="views" id="views"><button class="btn sel" data-view="default">斜视</button><button class="btn" data-view="side">侧视</button><button class="btn" data-view="top">俯视</button><button class="btn" data-view="rear">后视</button><button class="btn" data-view="reset">复位</button></div></div>
+<div class="stageCanvas"><canvas id="world" aria-label="可旋转的三维飞机与向量模型"></canvas><div class="canvasNote">拖动旋转 · 滚轮/双指缩放<br>箭头叠加透视显示，力与力矩采用独立教学比例</div><div class="zoomBtns"><button class="btn" id="zoomout" aria-label="缩小">−</button><button class="btn" id="zoomin" aria-label="放大">+</button></div></div>
+<div class="legend" id="legend"></div>
+<div class="transport"><div class="transportTop"><button class="btn" id="prev" aria-label="上一步">‹ 上一步</button><button class="btn primary" id="play" aria-label="播放连续推导">▶ 播放</button><button class="btn" id="next" aria-label="下一步">下一步 ›</button><button class="btn" id="replay">↺ 重播</button><label class="speed">速度 <select id="speed"><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select></label><span class="phase" id="phase"></span></div><div class="seekRow"><input id="seek" aria-label="推导总进度" type="range" min="0" max="5" step=".005" value="1"><small id="percent">20%</small></div></div>
+</section>
+<aside class="panel">
+<div class="lesson" id="lesson" aria-live="off"></div>
+<div class="parameters"><div class="eyebrow">02 / Experiment</div><h3>改变输入，观察符号</h3>
+<div class="param"><label for="alpha">迎角 α <output id="alphaO"></output></label><input id="alpha" type="range" min="-15" max="25" step=".001" value="10"><small><span>−15°</span><span>25°</span></small></div>
+<div class="param"><label for="rate">侧滑角变化率 β̇ <output id="rateO"></output></label><input id="rate" type="range" min="-20" max="20" step=".1" value="12"><small><span>−20°/s</span><span>+20°/s</span></small></div>
+<div class="param"><label for="gradient">侧洗梯度 ∂σ/∂β <output id="gradientO"></output></label><input id="gradient" type="range" min="-.5" max=".5" step=".01" value=".25"><small><span>−0.50</span><span>+0.50</span></small></div>
+<div class="experiments"><button class="btn" data-exp="alpha0">α = 0</button><button class="btn" data-exp="h0">滚转力臂 = 0</button><button class="btn" data-exp="rate0">β̇ = 0</button><button class="btn" data-exp="reverse">反转 β̇</button><button class="btn" data-exp="gradient0">无侧洗梯度</button><button class="btn" data-exp="reset">恢复默认</button></div>
+</div>
+<div class="live"><div class="eyebrow">03 / Live coefficients · 无量纲导数</div><div class="readouts" id="readouts"></div><p style="font-size:11px;color:var(--sub);margin:8px 0 0">导数由几何和气动参数决定；β̇ 改变的是实际增量，不是导数本身。</p></div>
+</aside>
+<section class="lower">
+<article class="panel"><div class="smallHead"><div class="eyebrow">Detail A · x–z section</div><h3>同一架飞机的侧视正交剖面</h3><p>从 3D 的 O（质心）与 P（垂尾气动中心）沿 +y 侧观察，等比例投影；相机转动不改变此图。</p></div><canvas id="sectionCanvas" aria-label="迎角与力臂正交投影剖面"></canvas><div class="under projectionValues" id="projVals"></div></article>
+<article class="panel"><div class="smallHead"><div class="eyebrow">Detail B · β &amp; transport delay</div><h3>侧滑角与侧洗传播时滞</h3><p>上：O 点稳定轴 xₛ–y 平面；下：局部线性侧滑历史。两图与 3D 共用同一状态。</p></div><canvas id="lagCanvas" aria-label="侧滑角几何定义与侧洗延迟时间图"></canvas><div class="under" id="lagVals"></div></article>
+</section>
+</main>
+<details class="panel footnotes"><summary>模型假设、符号账本与每一步的交接（可展开）</summary>
+<h4>公式来源与坐标约定</h4><p>三个目标公式按用户上传的课件图抄录。采用右手机体轴 x<sub>b</sub> 向前、y 向右、z<sub>b</sub> 向下；稳定轴 x<sub>s</sub> 是速度在机体对称面内的投影方向，z<sub>s</sub> 向下，x<sub>s</sub> = (cosα, 0, sinα)，z<sub>s</sub> = (−sinα, 0, cosα)。l<sub>v</sub> 向后为正、z<sub>v</sub> 向上为正，因此 P 的坐标为 (−l<sub>v</sub>,0,−z<sub>v</sub>)。侧力正方向 +y，滚转/偏航正方向分别遵循 +x<sub>s</sub>、+z<sub>s</sub> 的右手规则。采用稳定轴力矩解释课件中的三角组合。</p>
+<p>课件未附完整符号表，故这里采用能严格重现课件符号和公式的常见约定：σ 为侧洗角，β<sub>v</sub> ≈ β + σ，垂尾侧力系数 C<sub>Yv</sub> ≈ −a<sub>v</sub>η<sub>v</sub>(S<sub>v</sub>/S)β<sub>v</sub>；侧洗近似沿 −x<sub>s</sub> 方向以速度 V 对流，τ ≈ d/V。+y 方向与 −y 方向的端视力箭头分别用 ⊙（向观察者）与 ⊗（远离观察者）表示。小扰动、局部线性、固定 V，忽略侧洗之外的其他动导数贡献。这里计算的是相对于瞬时侧洗模型的增量，而不是整个垂尾侧力。不是 CFD 或完整飞行动力学仿真。课件归一化与 a<sub>v</sub> 单位按上述常用约定解释；相关理论可参考 Cornell MAE 5070《Dynamic Equations for Flight Vehicles》的侧滑导数与无量纲角速度定义。</p>
+<h4>演示常数（非特定飞机实测）</h4><p>l<sub>v</sub> = 5.6 m；z<sub>v</sub> = 1.65 m；b = 12 m；S = 26 m²；S<sub>v</sub> = 4 m²；a<sub>v</sub> = 3.0 rad⁻¹（垂尾升力曲线斜率）；η<sub>v</sub> = 0.92（尾翼与参考动压比/效率因子）；V = 65 m/s；ρ = 1.225 kg/m³；q = ½ρV²。β(t) 取示意值 8°；仅 β̇ 的局部线性变化用于时滞计算。</p>
+<h4>相邻步骤交接账本</h4><div class="tablewrap"><table><thead><tr><th>步骤</th><th>保留</th><th>新增与来源</th><th>运算及连续过渡</th></tr></thead><tbody id="handoffRows"></tbody></table></div>
+<h4>角度身份证</h4><p>α：O 点，两边 +x<sub>b</sub> 与 +x<sub>s</sub>，位于 x<sub>b</sub>–z<sub>b</sub> 平面，正向由 x<sub>b</sub> 朝 z<sub>b</sub>；β：O 点，两边 +x<sub>s</sub> 和速度 V 的单位方向 cosβ x<sub>s</sub> + sinβ y，位于 x<sub>s</sub>–y 平面，正向由 x<sub>s</sub> 朝 +y。角弧与角值都来自世界向量。剖面图为同一 O 点的正交投影。</p>
+<h4>本次读取并应用的 Skill 文件</h4><p><code>SKILL.md</code>；<code>continuity-protocol.md</code>；<code>angle-evidence.md</code>；<code>quality-checks.md</code>；<code>verification-workflow.md</code>；<code>camera-controls.md</code>；<code>geometry-math.md</code>；<code>teaching-sequence.md</code>；<code>transition-patterns.md</code>；<code>domain-recipes.md</code>。</p><p>应用：真实世界坐标、角边与角弧同源、逐步保留关键对象、可逆进度、参数归零与反号、相机独立、来源账本与独立验收。页面使用 Canvas 的 3D 几何投影，全部脚本内嵌，不依赖网络资源。</p>
+</details>
+<footer class="footer"><span>FLIGHT DYNAMICS ATLAS · 垂尾侧力 / 01</span><span>右手坐标 · 小扰动线性模型 · 离线可运行</span></footer>
+</div>
+<script>
+'use strict';
+const $=id=>document.getElementById(id), D=Math.PI/180;
+const C={ink:'#172d40',muted:'#62798b',blue:'#2768a3',teal:'#087f83',amber:'#b66b13',mag:'#b33977',violet:'#7352a7',gray:'#8194a2',light:'#d5e0e7',white:'#fff'};
+const V={add:(a,b)=>a.map((x,i)=>x+b[i]),sub:(a,b)=>a.map((x,i)=>x-b[i]),mul:(a,k)=>a.map(x=>x*k),dot:(a,b)=>a.reduce((s,x,i)=>s+x*b[i],0),cross:(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],norm:a=>Math.hypot(...a),unit:a=>{const n=Math.hypot(...a);return n?a.map(x=>x/n):[0,0,0]},mix:(a,b,t)=>a.map((x,i)=>x+(b[i]-x)*t)};
+const O=[0,0,0], XB=[1,0,0], YB=[0,1,0], ZB=[0,0,1];
+const K=Object.freeze({lv:5.6,zv:1.65,b:12,S:26,Sv:4,av:3,eta:.92,V:65,rho:1.225,beta:8*D});
+const defs=[['认识几何','Body axes'],['投影力臂','Projections'],['侧洗时滞 → 侧力','Side force'],['侧力 → 滚转','Roll moment'],['侧力 → 偏航','Yaw moment']];
+const HANDOFF=[
+{fromStep:1,toStep:2,retained:['O','P','r','bodyAxes','stabilityAxes','alpha','lv','zv'],introduced:['X','H','d','h'],source:'r, xs, zs',operation:'正交点积；投影线沿 P → X / H 生长，随后显露 d 与 h',visualProof:'O、P、r 不动；闭合正交投影四边形出现'},
+{fromStep:2,toStep:3,retained:['O','P','r','alpha','d','h','X','H'],introduced:['beta','delay','deltaSigma','Y'],source:'d, V, β̇, ∂σ/∂β, a_v, η_v, S_v/S',operation:'沿 O→X 演示对流距离，再沿 X→P 指示垂尾测点，力从 P 生长',visualProof:'d 仍是绿色；传播标记沿其移动，品红箭头从 P 生长'},
+{fromStep:3,toStep:4,retained:['O','P','r','d','h','Y','delay','beta'],introduced:['L'],source:'r, Y, h, xs',operation:'r×ΔY 的 x_s 分量；从 h×ΔY 引出滚转方向',visualProof:'同一根 P 点力箭头原位保留；新增 x_s 轴力矩'},
+{fromStep:4,toStep:5,retained:['O','P','r','d','h','Y','L'],introduced:['N'],source:'r, Y, d, zs',operation:'r×ΔY 的 z_s 分量；从 −d×ΔY 引出偏航方向',visualProof:'滚转证据原位保留；新增 z_s 轴力矩'}
+];
+const state={time:1,alpha:10,rate:12,gradient:.25,focus:'',playing:false,speed:1,cam:{az:.89,el:.47,zoom:1},view:'default',testStep:1};
+const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)), ease=x=>{x=clamp(x);return x*x*(3-2*x)}, stage=()=>Math.max(1,Math.min(5,Math.ceil(state.time-1e-9))), reveal=n=>ease(state.time-n+1), signed=(x,n=3)=>Math.abs(x)<.5*10**(-n)?(0).toFixed(n):(x>0?'+':'−')+Math.abs(x).toFixed(n), fix=(x,n=2)=>Math.abs(x)<.5*10**(-n)?(0).toFixed(n):x.toFixed(n), fmt=(x,n=1)=>signed(x,n);
+function ledger(){
+ const a=state.alpha*D, rate=state.rate*D, k=state.gradient, ca=Math.cos(a),sa=Math.sin(a);
+ const xs=[ca,0,sa], zs=[-sa,0,ca], P=[-K.lv,0,-K.zv], B=[-K.lv,0,0];
+ const r=V.sub(P,O), d=-V.dot(r,xs), h=-V.dot(r,zs), X=V.mul(xs,-d), H=V.mul(zs,-h);
+ const dl=K.lv*ca,dz=K.zv*sa,hz=K.zv*ca,hl=-K.lv*sa, D1=V.mul(xs,-dl), H1=V.mul(zs,-hl);
+ const tau=d/K.V,betaNow=K.beta,betaPast=betaNow-rate*tau, vDir=V.add(V.mul(xs,Math.cos(betaNow)),V.mul(YB,Math.sin(betaNow)));
+ const deltaSigma=-k*rate*tau, q=.5*K.rho*K.V*K.V, bhat=rate*K.b/(2*K.V), A=K.av*K.eta*K.Sv/K.S;
+ const cy=2*A*k*d/K.b,cl=cy*h/K.b,cn=-cy*d/K.b,deltaCY=cy*bhat,dy=q*K.S*deltaCY;
+ const F=V.mul(YB,dy), M=V.cross(r,F), L=V.dot(M,xs), N=V.dot(M,zs);
+ // One immutable-ish evaluated source ledger; all renderers and text consume this result.
+ return {O,P,B,r,xs,zs,xb:XB,y:YB,zb:ZB,X,H,D1,H1,d,h,dl,dz,hz,hl,a,rate,k,tau,betaNow,betaPast,vDir,deltaSigma,q,bhat,A,cy,cl,cn,deltaCY,dy,F,M,L,N,
+ angles:{alpha:{vertex:O,rayA:XB,rayB:xs,plane:'xb-zb',normal:[0,-1,0],value:a},beta:{vertex:O,rayA:xs,rayB:vDir,plane:'xs-y',normal:zs,value:betaNow}},
+ provenance:{r:{source:'P,O',operation:'P−O',unit:'m',frame:'body',anchor:O,value:r},d:{source:'r,xs',operation:'−dot',unit:'m',frame:'stability',anchor:O,value:d},h:{source:'r,zs',operation:'−dot',unit:'m',frame:'stability',anchor:O,value:h},delay:{source:'d,V',operation:'d/V',unit:'s',value:tau},Y:{source:'deltaSigma,A,q,S',operation:'−qSA Δσ',unit:'N',frame:'stability',anchor:P,value:F},L:{source:'r,Y,xs',operation:'dot(cross(r,F),xs)',unit:'N·m',frame:'stability',anchor:O,value:L},N:{source:'r,Y,zs',operation:'dot(cross(r,F),zs)',unit:'N·m',frame:'stability',anchor:O,value:N}}};
+}
+const steps=$('steps');
+defs.forEach((d,i)=>{const b=document.createElement('button');b.className='step';b.innerHTML=`<span class="num">${String(i+1).padStart(2,'0')}</span><span class="stxt">${d[0]}<small>${d[1]}</small></span>`;b.onclick=()=>go(i+1,true);steps.append(b)});
+$('handoffRows').innerHTML=HANDOFF.map(h=>`<tr><td>${h.fromStep} → ${h.toStep}</td><td>${h.retained.join(' · ')}</td><td>${h.introduced.join(' · ')} ← ${h.source}</td><td>${h.operation}；${h.visualProof}</td></tr>`).join('');
+const S=(sub)=>`<sub>${sub}</sub>`, cY=`(C${S('yβ̇')})${S('v')}`, cL=`(C${S('lβ̇')})${S('v')}`, cN=`(C${S('nβ̇')})${S('v')}`;
+const frac=(n,d)=>`<span class="frac"><span>${n}</span><span>${d}</span></span>`;
+const term=(s,k,c)=>`<button class="term ${state.focus===k?'on':''}" style="--tc:${c}" data-focus="${k}" title="高亮图中的对应量">${s}</button>`;
+const eq=(s,n='',color=C.blue)=>`<div class="eq" style="--accent:${color}"><div class="math">${s}</div>${n?`<div class="eqnote">${n}</div>`:''}</div>`;
+const result=(name,value,unit,color=C.blue)=>`<div class="result" style="--accent:${color}"><span>${name}<br><small>${unit}</small></span><strong>${value}</strong></div>`;
+const dText=()=>term(`l${S('v')}cosα + z${S('v')}sinα`,'d',C.teal), hText=()=>term(`z${S('v')}cosα − l${S('v')}sinα`,'h',C.amber);
+function lesson(s,g){
+ let title='',desc='',eqs='',res='',why='',handoff='';
+ switch(s){
+ case 1:
+ title='先认清这两个点、两套轴';desc='O 是飞机质心；P 是垂尾侧力的作用点（气动中心）。lᵥ、zᵥ 是机体轴下的向后距离和向上高度。迎角 α 是机体前向轴 xᵦ 与稳定轴 xₛ 的有向夹角，不是相机转动角。';
+ eqs=eq(`r = (−l${S('v')}, 0, −z${S('v')})`,`从 O 指向 P 的蓝色位矢，单位 m。`)+eq(`x${S('s')} = (cosα, 0, sinα)<br>z${S('s')} = (−sinα, 0, cosα)`,`α 的两条边从 O 出发；z 轴向下，y 轴向右。`);
+ res=result('迎角 α',`${fix(state.alpha,1)}°`,'机体对称面内',C.blue);why='下一步不旋转飞机或力矢量，而是把同一根 r 投影到稳定轴。';handoff='保留：O、P、r、机体轴、稳定轴和 α。';break;
+ case 2:
+ title='为什么出现 sinα 和 cosα？';desc='从 P 作两条垂线到稳定轴，得到 X 与 H。绿色 d 是沿 −xₛ 的带符号距离；橙色 h 是沿 −zₛ 的带符号距离。垂足、轴和直角标记在同一 x–z 剖面内。';
+ eqs=eq(`d = −r·x${S('s')} = ${dText()}`,`向后有效力臂，也是侧洗的近似对流距离。`,C.teal)+eq(`h = −r·z${S('s')} = ${hText()}`,`向上为正；h 可因迎角增大变为负。`,C.amber);
+ res=result('d / h',`${fix(g.d,2)} / ${fix(g.h,2)}`,'m',C.teal);why='两个三角组合是同一根位矢的正交投影。注意 h 里的负号来自 lᵥ 在 zₛ 方向的投影。';handoff='新增：X、H、d、h。原位矢仍然保留。';break;
+ case 3:
+ title='公式 ①：侧洗不是瞬时到达';desc='侧滑随时间变化时，垂尾接收到的是约 τ 秒前的侧洗。比较“实际滞后侧洗”和“瞬时侧洗”，差值会产生附加侧力。品红箭头是 ΔY，不是总侧力。';
+ eqs=eq(`τ = ${frac(term('d','d',C.teal),'V')}<br>Δσ ≈ −${frac('∂σ','∂β')} β̇τ`,`侧洗梯度为 k；线性近似 σ(t−τ)−σ(t)。`,C.teal)+eq(`β̂̇ = ${frac('b','2V')}β̇　 ΔC${S('Y')} = −a${S('v')}η${S('v')}${frac('Sᵥ','S')} Δσ`,`用 β̂̇ = β̇ b/(2V) 对侧滑角变化率无量纲化。`,C.mag)+eq(`${term(cY,'force',C.mag)} = 2a${S('v')}η${S('v')}${frac(term('∂σ','gradient',C.blue),'∂β')}${frac('Sᵥ','S')}${frac(dText(),'b')}`,`由 ΔC_Y / β̂̇ 的线性系数得到。因子 2 与 b/(2V) 的归一化有关。`,C.mag);
+ res=result('侧力导数 '+ 'Cᵧβ̇',signed(g.cy,5),'无量纲；ΔY = '+fmt(g.dy,1)+' N',C.mag);
+ why='若 β̇ 为正且侧洗梯度为正，则过去的侧洗较小，Δσ 为负，附加侧力 ΔY 为正（+y）。若 β̇ 为零，附加力为零，但导数未必为零。';handoff='保留 d、h 和 P；从 d/V 引入时滞，侧力从 P 原位出现。';break;
+ case 4:
+ title='公式 ②：高度产生滚转';desc='仍然是 P 点的同一根侧力 ΔY。把 r = −d xₛ − h zₛ 代入力矩 M = r × F。向上偏置 −h zₛ 与 +y 侧力叉乘，得到沿 xₛ 的滚转分量。';
+ eqs=eq(`ΔL = ${term('h','h',C.amber)}·${term('ΔY','force',C.mag)}`,`L 是绕稳定轴 xₛ 的力矩；单位 N·m。`,C.amber)+eq(`${cL} = ${term(cY,'force',C.mag)} ${frac(hText(),'b')}`,`C_l = L/(qSb)，所以 h 还要除以翼展 b。`,C.violet);
+ res=result('滚转导数 Cₗβ̇',signed(g.cl,5),'无量纲；ΔL = '+fmt(g.L,1)+' N·m',C.violet);
+ why='h = 0 时，侧力作用线与 xₛ 轴相交，因此没有绕 xₛ 的力矩。把迎角调过临界值，h 和滚转力矩会反号。';handoff='保留 P 点侧力、两条力臂；新增质心处的滚转力矩方向。';break;
+ case 5:
+ title='公式 ③：后置产生偏航';desc='绿色 d 是垂尾相对质心的向后距离。−d xₛ 与 +y 侧力叉乘，得到 −dΔY zₛ。偏航公式前的负号就是由此而来，不是人为添加的修正。';
+ eqs=eq(`ΔN = −${term('d','d',C.teal)}·${term('ΔY','force',C.mag)}`,`N 是绕稳定轴 zₛ 的力矩；单位 N·m。`,C.teal)+eq(`${cN} = −${term(cY,'force',C.mag)} ${frac(dText(),'b')}`,`C_n = N/(qSb)。滚转、偏航都是同一个 M 的分量。`,C.violet)+eq(`M = r × F = hΔY x${S('s')} − dΔY z${S('s')}`,`正负方向以右手定则为准。`,C.blue);
+ res=result('偏航导数 Cₙβ̇',signed(g.cn,5),'无量纲；ΔN = '+fmt(g.N,1)+' N·m',C.violet);
+ why='设 α=0：d=lᵥ，h=zᵥ。反转 β̇：ΔY、ΔL、ΔN 全部反向，但三个动导数不变。设侧洗梯度为零：三项动导数全部归零。';handoff='保留滚转力矩与侧力；新增偏航力矩，完成三个公式的因果链。';break;
+ }
+ return `<div class="stageTag">STEP ${String(s).padStart(2,'0')} / 05</div><h2>${title}</h2><p>${desc}</p><div class="equations">${eqs}</div>${res}<div class="why">${why}</div><div class="handoff"><b>连续交接</b><span>${handoff}</span></div>`;
+}
+let lastLessonKey='';
+function updateUI(g){
+ const s=stage(), key=[s,state.alpha,state.rate,state.gradient,state.focus].join('|');
+ if(key!==lastLessonKey){$('lesson').innerHTML=lesson(s,g);lastLessonKey=key;}
+ [...steps.children].forEach((b,i)=>{b.classList.toggle('active',i===s-1);b.classList.toggle('done',i<s-1);b.setAttribute('aria-current',i===s-1?'step':'false')});
+ $('sceneTitle').textContent=['飞机、质心和垂尾','位矢在稳定轴上的投影','传播时滞与垂尾附加侧力','绕 xₛ 轴的滚转力矩','绕 zₛ 轴的偏航力矩'][s-1];
+ $('seek').value=state.time;$('percent').textContent=Math.round(state.time/5*100)+'%';$('phase').textContent=`${s} / 5 · ${Math.round(clamp(state.time-s+1)*100)}%`;
+ $('play').textContent=state.playing?'Ⅱ 暂停':'▶ 播放';$('prev').disabled=s===1;$('next').disabled=s===5;
+ $('alphaO').textContent=fmt(state.alpha,2)+'°';$('rateO').textContent=fmt(state.rate,1)+'°/s';$('gradientO').textContent=fmt(state.gradient,2);
+ $('readouts').innerHTML=[[cY,g.cy,C.mag,3],[cL,g.cl,C.violet,4],[cN,g.cn,C.violet,5]].map(([name,val,col,n])=>`<div class="readout"><span>${name}</span><b style="color:${col}">${s>=n?signed(val,5):"—"}</b></div>`).join('');
+ $('projVals').innerHTML=s<2?'第 2 步：将 r 投影到稳定轴，得到 d 和 h。':`<div style="--c:${C.teal}">d = lᵥcosα + zᵥsinα<b>${fix(g.dl,3)} ${g.dz<0?'−':'+'} ${fix(Math.abs(g.dz),3)} = ${fix(g.d,3)} m</b></div><div style="--c:${C.amber}">h = zᵥcosα − lᵥsinα<b>${fix(g.hz,3)} ${g.hl<0?'−':'+'} ${fix(Math.abs(g.hl),3)} = ${fix(g.h,3)} m</b></div>`;
+ $('lagVals').innerHTML=s<3?'第 3 步：由这段侧滑历史得到侧洗差与附加侧力。':`<strong>τ = ${fix(g.tau,4)} s</strong> · β(t−τ) = ${fix(g.betaPast/D,2)}° · β(t) = ${fix(g.betaNow/D,2)}°<br>Δσ = ${fmt(g.deltaSigma/D,4)}°；ΔY = ${fmt(g.dy,1)} N（相对瞬时侧洗的增量）`;
+ $('legend').innerHTML=[['机体轴',C.gray,1,true],['稳定轴、r',C.blue,1,false],['d 向后力臂',C.teal,2,false],['h 向上力臂',C.amber,2,false],['ΔY 附加侧力',C.mag,3,false],['ΔL / ΔN 力矩',C.violet,4,false]].map(([t,c,n,d])=>`<span class="key ${s<n?'future':''}"><i class="sw ${d?'dash':''}" style="--c:${c}"></i>${t}</span>`).join('');
+ [...$('views').querySelectorAll('[data-view]')].forEach(b=>b.classList.toggle('sel',b.dataset.view===state.view));
+}
+$('lesson').addEventListener('click',e=>{const b=e.target.closest('[data-focus]');if(!b)return;state.focus=state.focus===b.dataset.focus?'':b.dataset.focus;if(state.focus==='gradient')$('gradient').focus();render()});
+['alpha','rate','gradient'].forEach(k=>$(k).addEventListener('input',()=>{state[k]=+$(k).value;render()}));
+document.querySelectorAll('[data-exp]').forEach(b=>b.onclick=()=>{switch(b.dataset.exp){case'alpha0':state.alpha=0;break;case'h0':state.alpha=Math.atan2(K.zv,K.lv)/D;break;case'rate0':state.rate=0;break;case'reverse':state.rate=state.rate===0?-12:-state.rate;break;case'gradient0':state.gradient=0;break;case'reset':Object.assign(state,{alpha:10,rate:12,gradient:.25});break;}['alpha','rate','gradient'].forEach(k=>$(k).value=state[k]);render()});
+let animTarget=null,lastTick=0,raf=0,cameraTween=null;
+function stop(){state.playing=false;animTarget=null}
+function go(n,animate=false){n=clamp(n,1,5);stop();state.focus='';if(animate&&!reduced&&n>1){state.time=n-1+1e-5;animTarget=n;lastTick=performance.now();requestTick()}else state.time=n;render()}
+$('prev').onclick=()=>go(stage()-1,false);$('next').onclick=()=>go(stage()+1,true);
+$('play').onclick=()=>{if(state.playing||animTarget!==null){stop();render();return}if(state.time>=5-1e-5)state.time=0;state.playing=true;lastTick=performance.now();requestTick();render()};
+$('replay').onclick=()=>{stop();state.time=0;state.focus='';if(!reduced){state.playing=true;lastTick=performance.now();requestTick()}render()};
+$('seek').oninput=()=>{stop();state.time=+$('seek').value;state.focus='';render()};
+$('speed').onchange=()=>state.speed=+$('speed').value;
+function requestTick(){if(!raf)raf=requestAnimationFrame(tick)}
+function tick(now){raf=0;const dt=Math.min(.10,Math.max(0,(now-lastTick)/1000));lastTick=now;
+ if(state.playing||animTarget!==null){const end=animTarget===null?5:animTarget;state.time=Math.min(end,state.time+dt*state.speed/(animTarget===null?4.0:1.7));if(state.time>=end-1e-7)stop()}
+ if(cameraTween){const f=ease((now-cameraTween.start)/330),a=cameraTween.from,b=cameraTween.to;state.cam={az:a.az+(b.az-a.az)*f,el:a.el+(b.el-a.el)*f,zoom:a.zoom+(b.zoom-a.zoom)*f};if(f>=1)cameraTween=null}
+ render();if(state.playing||animTarget!==null||cameraTween)requestTick()
+}
+const preset={default:{az:.89,el:.47,zoom:1},side:{az:Math.PI/2,el:0,zoom:1},top:{az:Math.PI/2,el:Math.PI/2,zoom:1},rear:{az:Math.PI,el:.12,zoom:1}};
+function setView(name,animate=true){if(name==='reset')name='default';const to={...preset[name]};if(!to)return;state.view=name;while(to.az-state.cam.az>Math.PI)to.az-=2*Math.PI;while(to.az-state.cam.az< -Math.PI)to.az+=2*Math.PI;if(animate&&!reduced){cameraTween={from:{...state.cam},to,start:performance.now()};lastTick=performance.now();requestTick()}else{cameraTween=null;state.cam=to;render()}}
+$('views').onclick=e=>{const b=e.target.closest('[data-view]');if(b)setView(b.dataset.view)};
+const world=$('world'), pointers=new Map();let drag=null;
+world.addEventListener('pointerdown',e=>{world.setPointerCapture(e.pointerId);cameraTween=null;pointers.set(e.pointerId,[e.clientX,e.clientY]);drag=null});
+world.addEventListener('pointermove',e=>{if(!pointers.has(e.pointerId))return;const prev=pointers.get(e.pointerId);pointers.set(e.pointerId,[e.clientX,e.clientY]);const a=[...pointers.values()];if(a.length===1){state.cam.az-=(e.clientX-prev[0])*.008;state.cam.el=clamp(state.cam.el+(e.clientY-prev[1])*.007,-1.48,1.54);state.view='free'}else if(a.length===2){const distance=Math.hypot(a[0][0]-a[1][0],a[0][1]-a[1][1]);if(drag)state.cam.zoom=clamp(state.cam.zoom*distance/drag,.65,1.65);drag=distance;state.view='free'}render()});
+for(const ev of ['pointerup','pointercancel','lostpointercapture'])world.addEventListener(ev,e=>{pointers.delete(e.pointerId);drag=null});
+function zoom(f){state.cam.zoom=clamp(state.cam.zoom*f,.65,1.65);state.view='free';render()}
+world.addEventListener('wheel',e=>{e.preventDefault();zoom(Math.exp(-e.deltaY*.001))},{passive:false});$('zoomin').onclick=()=>zoom(1.15);$('zoomout').onclick=()=>zoom(1/1.15);
+world.tabIndex=0;world.addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','+','-'].includes(e.key)){e.preventDefault();if(e.key==='ArrowLeft')state.cam.az+=.12;if(e.key==='ArrowRight')state.cam.az-=.12;if(e.key==='ArrowUp')state.cam.el=clamp(state.cam.el-.12,-1.48,1.54);if(e.key==='ArrowDown')state.cam.el=clamp(state.cam.el+.12,-1.48,1.54);if(e.key==='+')state.cam.zoom=clamp(state.cam.zoom*1.1,.65,1.65);if(e.key==='-')state.cam.zoom=clamp(state.cam.zoom/1.1,.65,1.65);state.view='free';render()}});
+// 3D aircraft mesh: every surface is expressed in the same body coordinates as P.
+const faces=[];
+function face(p,col,edge='#7390a2',width=.55){faces.push({p,col,edge,width})}
+function hexShade(hex,f){const x=parseInt(hex.slice(1),16),n=[x>>16&255,x>>8&255,x&255].map(v=>Math.round(clamp(v*f,0,255)));return `rgb(${n.join(',')})`}
+const rings=[[5.45,.045,.045,-.02],[4.96,.27,.27,-.035],[4.3,.54,.53,-.04],[3.25,.64,.64,0],[1.6,.70,.68,0],[-.8,.70,.66,0],[-2.6,.56,.55,0],[-4.3,.39,.36,.01],[-5.9,.25,.24,.01],[-6.95,.07,.07,0]];
+const ringPts=rings.map(([x,ry,rz,zc])=>Array.from({length:16},(_,i)=>{const t=i*Math.PI/8;return[x,ry*Math.cos(t),zc+rz*Math.sin(t)]}));
+for(let j=0;j<ringPts.length-1;j++)for(let i=0;i<16;i++){const next=(i+1)%16;let col='#c7d9e4';if(j>=1&&j<=2&&i>=9&&i<=14)col='#41677f';else if(i>=2&&i<=6)col='#a4bfce';face([ringPts[j][i],ringPts[j+1][i],ringPts[j+1][next],ringPts[j][next]],col,'#a2b9c7',.35)}
+function wing(s,tail=false){
+ const root=tail?[-4.45,-6.43,.28]:[1.65,-1.75,.55],tip=tail?[-5.97,-6.83,2.26]:[-.95,-2.13,6];
+ const [a,b,y0]=root,[c,d,y1]=tip,zt=tail?-.18:-.30,z0=tail?-.08:.17;
+ const top=[[a,s*y0,z0],[c,s*y1,zt],[d,s*y1,zt+.035],[b,s*y0,z0+.045]];
+ const bot=top.map((p,i)=>[p[0],p[1],p[2]+(i===0||i===3?.16:.055)]);
+ const base=tail?'#b7cbd7':'#c1d5e1';
+ face(top,base,'#7899ac',.8);face([...bot].reverse(),'#8caabb','#6c8a9b',.6);
+ for(let i=0;i<4;i++)face([top[i],top[(i+1)%4],bot[(i+1)%4],bot[i]],'#93b0c0','#7692a2',.45);
+ const t0=V.mix(top[0],top[3],.72),t1=V.mix(top[1],top[2],.68);
+ face([t0,t1,top[2],top[3]].map(p=>[p[0],p[1],p[2]-.008]),tail?'#9cb9c9':'#a3c1d2','#7597a9',.65);
+ if(!tail){const p=V.mix(top[0],top[1],.93),q=V.mix(top[3],top[2],.93);face([p,top[1],top[2],q].map(v=>[v[0],v[1],v[2]-.012]),s===1?'#488b91':'#b06d60','#6b8790',.4)}
+}
+wing(1);wing(-1);wing(1,true);wing(-1,true);
+const finShape=[[-4.05,-.28],[-5.72,-2.92],[-6.63,-2.92],[-7.02,-.28]];
+for(const s of [-1,1]){const fs=finShape.map(([x,z],i)=>[x,s*(i===0||i===3?.12:.055),z]);face(fs,'#e6c28c','#ad8550',.8);face([[-5.17,s*.122,-.31],[-6.13,s*.057,-2.90],[-6.63,s*.057,-2.90],[-7.02,s*.122,-.31]],'#cfa972','#aa8351',.7)}
+for(let i=0;i<4;i++){const j=(i+1)%4;face([[finShape[i][0],-.08,finShape[i][1]],[finShape[j][0],-.08,finShape[j][1]],[finShape[j][0],.08,finShape[j][1]],[finShape[i][0],.08,finShape[i][1]]],'#bfa477','#ae8d60',.5)}
+const meshPoints=faces.flatMap(f=>f.p);
+function ctxFor(canvas){const w=canvas.clientWidth,h=canvas.clientHeight,dpr=Math.min(2,window.devicePixelRatio||1);if(canvas.width!==Math.round(w*dpr)||canvas.height!==Math.round(h*dpr)){canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr)}const ctx=canvas.getContext('2d');ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);return {ctx,w,h}}
+const rgba=(hex,a)=>{let n=parseInt(hex.slice(1),16);return `rgba(${n>>16&255},${n>>8&255},${n&255},${a})`};
+function path2(ctx,pts,color,width=1,dash=[],opacity=1){if(pts.length<2||opacity<=0)return;ctx.save();ctx.globalAlpha=opacity;ctx.strokeStyle=color;ctx.lineWidth=width;ctx.lineJoin='round';ctx.lineCap='round';ctx.setLineDash(dash);ctx.beginPath();ctx.moveTo(...pts[0]);pts.slice(1).forEach(p=>ctx.lineTo(...p));ctx.stroke();ctx.restore()}
+function poly2(ctx,pts,fill,stroke='',width=.6){if(pts.length<3)return;ctx.beginPath();ctx.moveTo(...pts[0]);pts.slice(1).forEach(p=>ctx.lineTo(...p));ctx.closePath();if(fill){ctx.fillStyle=fill;ctx.fill()}if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=width;ctx.stroke()}}
+function arrow2(ctx,a,b,col,width=2.4,op=1,dash=[]){if(op<=0)return;const len=Math.hypot(b[0]-a[0],b[1]-a[1]);if(len<2)return;path2(ctx,[a,b],col,width,dash,op);const u=[(b[0]-a[0])/len,(b[1]-a[1])/len],n=[-u[1],u[0]],size=Math.min(10,Math.max(5,len*.25));ctx.save();ctx.globalAlpha=op;poly2(ctx,[b,[b[0]-u[0]*size+n[0]*size*.43,b[1]-u[1]*size+n[1]*size*.43],[b[0]-u[0]*size-n[0]*size*.43,b[1]-u[1]*size-n[1]*size*.43]],col);ctx.restore()}
+function dot2(ctx,p,col,r=4,opacity=1){if(opacity<=0)return;ctx.save();ctx.globalAlpha=opacity;ctx.fillStyle=col;ctx.strokeStyle='#fff';ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(p[0],p[1],r,0,2*Math.PI);ctx.fill();ctx.stroke();ctx.restore()}
+function labeler(ctx,w,h,font=12,marginBottom=20){
+ const items=[],placed=[];const fontStr=`600 ${font}px "Microsoft YaHei", "PingFang SC", system-ui,sans-serif`;
+ return {add:(anchor,text,col,dx=10,dy=-16,priority=1,op=1)=>{if(op>.18)items.push({anchor,text,col,dx,dy,priority,op})},
+ draw:()=>{ctx.font=fontStr;ctx.textBaseline='middle';for(const l of items.sort((a,b)=>b.priority-a.priority)){
+ const tw=ctx.measureText(l.text).width+12,th=font+10,a=l.anchor;const opts=[[l.dx,l.dy],[l.dx,-l.dy+12],[-tw-9,l.dy],[-tw-9,-l.dy+10],[10,18],[-tw/2,-35],[-tw/2,25],[15,-48],[-tw-12,-42],[15,42],[-tw-12,42]];
+ let best=null;
+ for(const [dx,dy] of opts){let x=clamp(a[0]+dx,5,Math.max(5,w-tw-5)),y=clamp(a[1]+dy,5,Math.max(5,h-th-marginBottom));const overlap=placed.reduce((s,b)=>s+Math.max(0,Math.min(x+tw,b.x+b.w)-Math.max(x,b.x))*Math.max(0,Math.min(y+th,b.y+b.h)-Math.max(y,b.y)),0);
+ const anchorCover=items.reduce((sum,j)=>sum+((j.anchor[0]>x-4&&j.anchor[0]<x+tw+4&&j.anchor[1]>y-4&&j.anchor[1]<y+th+4)?1:0),0);const cost=overlap*20+anchorCover*140+Math.hypot(x+tw/2-a[0],y+th/2-a[1])*.65+Math.hypot(dx-l.dx,dy-l.dy)*.15;if(!best||cost<best.cost)best={x,y,w:tw,h:th,cost,overlap};}
+ if(best.overlap>12&&l.priority<3)continue;placed.push(best);const {x,y}=best;
+ const end=[clamp(a[0],x,x+tw),clamp(a[1],y,y+th)];if(Math.hypot(a[0]-end[0],a[1]-end[1])>3)path2(ctx,[a,end],l.col,.8,[],.52*l.op);
+ ctx.save();ctx.globalAlpha=l.op;ctx.fillStyle='rgba(255,255,255,.94)';ctx.strokeStyle=rgba(l.col,.27);ctx.lineWidth=.7;ctx.beginPath();ctx.roundRect(x,y,tw,th,4);ctx.fill();ctx.stroke();ctx.fillStyle=l.col;ctx.fillText(l.text,x+6,y+th/2);ctx.restore();
+ }},boxes:placed}
+}
+function camera(g,w,h){
+ const az=state.cam.az,el=state.cam.el;
+ // Basis defined analytically even at top preset; equivalent to forward×worldUp.
+ const eye=[Math.cos(el)*Math.cos(az),Math.cos(el)*Math.sin(az),-Math.sin(el)],forward=V.mul(eye,-1);
+ const right=[Math.sin(az),-Math.cos(az),0],up=V.unit(V.cross(right,forward));
+ const p2=p=>[V.dot(p,right),-V.dot(p,up),V.dot(p,eye)];
+ const ext=meshPoints.concat([[-5.6,-5.9,-1.65],[-5.6,5.9,-1.65],[0,0,3.5],[0,0,-3.4],[5.7,0,0],[-7.4,0,0]]);
+ const pts=ext.map(p2),xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]),x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);
+ const margin=w<500?65:105,scale=Math.min((w-margin)/(x1-x0),(h-90)/(y1-y0))*state.cam.zoom;
+ const cx=(x0+x1)/2,cy=(y0+y1)/2;
+ const proj=p=>{let v=p2(p);return[w/2+(v[0]-cx)*scale,h/2-5+(v[1]-cy)*scale,v[2]]};
+ return{eye,right,up,proj,scale};
+}
+const xy=p=>[p[0],p[1]], pt=(p,q)=>V.mix(p,q,.5);
+function worldArc(origin,a,b,angle,r,count=40){return Array.from({length:count+1},(_,i)=>V.add(origin,V.mul(V.add(V.mul(a,Math.cos(angle*i/count)),V.mul(b,Math.sin(angle*i/count))),r)))}
+function rightAngle(ctx,project,p,e1,e2,size=.23,col=C.gray,op=1){if(V.norm(e1)<1e-8||V.norm(e2)<1e-8)return;const a=V.mul(V.unit(e1),size),b=V.mul(V.unit(e2),size);path2(ctx,[V.add(p,a),V.add(V.add(p,a),b),V.add(p,b)].map(x=>xy(project(x))),col,1.3,[],op)}
+function drawWorld(g){
+ const {ctx,w,h}=ctxFor(world),cam=camera(g,w,h),project=cam.proj, P=p=>xy(project(p)), labels=labeler(ctx,w,h,w<500?10:12,40),mobile=w<500;
+ const line=(a,b,c,width=1.5,dash=[],op=1)=>path2(ctx,[P(a),P(b)],c,width,dash,op);
+ const arr=(a,b,c,width=2.2,op=1,dash=[])=>arrow2(ctx,P(a),P(b),c,width,op,dash);
+ const lab=(p,t,c,dx,dy,pri=1,op=1)=>labels.add(P(p),t,c,dx,dy,pri,op);
+ const f2=reveal(2),f3=reveal(3),f4=reveal(4),f5=reveal(5),s=stage(),focus=state.focus;let endOn=0;
+ // Light reference symmetry plane is part of the 3D world, not a screen overlay.
+ const plane=[[-7.1,0,-3.25],[5.8,0,-3.25],[5.8,0,2.25],[-7.1,0,2.25]];
+ poly2(ctx,plane.map(P),'#dde8f32b','#aec4d436',.8);
+ for(let i=-6;i<=5;i+=2)line([i,0,-3.2],[i,0,2.2],C.gray,.5,[3,6],.17);
+ // Painter's algorithm: world-space surfaces sorted by camera depth.
+ const sorted=faces.map(f=>({...f,depth:f.p.reduce((a,p)=>a+V.dot(p,cam.eye),0)/f.p.length})).sort((a,b)=>a.depth-b.depth);
+ for(const f of sorted){const normal=V.unit(V.cross(V.sub(f.p[1],f.p[0]),V.sub(f.p[2],f.p[0])));const light=V.unit([.35,.6,-1]);const factor=.90+.10*Math.abs(V.dot(normal,light));poly2(ctx,f.p.map(P),hexShade(f.col,factor),f.edge,f.width)}
+ // Geometry overlays intentionally x-ray: the plane remains visible, but vectors are readable.
+ line(O,[5.6,0,0],C.gray,1.3,[5,5],.85);
+ line(O,[0,0,2.75],C.gray,1.2,[5,5],.8);
+ arr(O,V.mul(YB,3.5),C.gray,1.4,.85);
+ lab([5.6,0,0],'xᵦ 机体前向',C.gray,7,-22,2);
+ if(!mobile)lab([0,0,2.75],'zᵦ 向下',C.gray,8,7,1);
+ lab(V.mul(YB,3.5),'+y',C.gray,8,5,2);
+ arr(O,V.mul(g.xs,5.9),C.blue,2.1,.9);arr(O,V.mul(g.zs,3.3),C.blue,1.65,.85);
+ lab(V.mul(g.xs,5.9),'xₛ 稳定轴',C.blue,6,7,3);lab(V.mul(g.zs,3.3),'zₛ',C.blue,8,7,2);
+ // Signed angle arc in the actual xb–zb plane.
+ const alphaArc=worldArc(O,XB,ZB,g.a,2.5);
+ if(Math.abs(g.a)>1e-7)path2(ctx,alphaArc.map(P),C.amber,2.6,[],1);
+ else dot2(ctx,P([2.5,0,0]),C.amber,3);
+ lab(alphaArc[Math.floor(alphaArc.length/2)],`α ${fix(state.alpha,1)}°`,C.amber,12,-29,4);
+ // Body geometry decomposition.
+ line(O,g.B,C.gray,1.4,[4,4],.85);line(g.B,g.P,C.gray,1.4,[4,4],.85);
+ if(s===1||!mobile){lab(pt(O,g.B),'lᵥ 5.6 m',C.gray,-18,15,2);lab(pt(g.B,g.P),'zᵥ 1.65 m',C.gray,-70,0,2)}
+ arr(O,g.P,C.blue,focus==='alpha'?3.6:2.3,1);
+ lab(V.mix(O,g.P,.55),'r = OP',C.blue,-20,-24,3);
+ // Project r onto the two stability axes; projection segments grow from known P.
+ if(f2>0){const grow=ease(f2*1.7);line(g.P,V.mix(g.P,g.X,grow),C.teal,1.8,[5,4],.85);line(g.P,V.mix(g.P,g.H,grow),C.amber,1.65,[4,4],.72);line(O,V.mul(g.xs,-7.3),C.teal,1,[3,5],.45);line(O,V.mul(g.zs,-2.9),C.amber,1,[3,5],.45);
+ const a=ease((f2-.18)/.82);arr(O,V.mix(O,g.X,a),C.teal,focus==='d'?5:3,.95);arr(O,V.mix(O,g.H,a),C.amber,focus==='h'?5:3,.95);
+ if(a>.8){dot2(ctx,P(g.X),C.teal,3.5,a);dot2(ctx,P(g.H),C.amber,3.5,a);rightAngle(ctx,project,g.X,V.sub(O,g.X),V.sub(g.P,g.X),.23,C.teal,a);rightAngle(ctx,project,g.H,V.sub(O,g.H),V.sub(g.P,g.H),.20,C.amber,a)}
+ lab(g.X,`X · d ${fix(g.d,2)} m`,C.teal,-65,18,4,a);lab(g.H,`H · h ${fix(g.h,2)} m`,C.amber,9,-23,4,a);
+ if(Math.abs(g.h)<1e-4)lab(O,'h = 0',C.amber,8,35,5,a);
+ }
+ // β uses the real velocity ray at O; arrow scale is arbitrary and angle is genuine.
+ if(f3>0){const a=ease(f3*2.1);const vEnd=V.mul(g.vDir,4.7);
+ line(O,V.mul(g.xs,4.7),C.blue,1.1,[4,4],.5*a);arr(O,vEnd,C.blue,1.3,.65*a,[5,4]);
+ path2(ctx,worldArc(O,g.xs,YB,g.betaNow,3.5).map(P),C.amber,1.7,[],.9*a);
+ if(!mobile)lab(vEnd,'V · β = 8°',C.blue,10,-12,2,a);
+ // Convective path from O to X, then a guide (not a real streamline) to P.
+ line(O,g.X,C.teal,1.5,[3,5],.7*a);const travel=clamp(f3/.52),marker=V.mix(O,g.X,travel);
+ dot2(ctx,P(marker),C.teal,5,.95);if(f3<.96)lab(marker,'侧洗传播',C.teal,-32,-33,5,a);
+ if(travel>.97)line(g.X,g.P,C.teal,1.4,[3,4],.85);
+ const ff=ease((f3-.43)/.57),end=V.add(g.P,V.mul(g.F,.013*ff));
+ const projectedLength=Math.hypot(P(end)[0]-P(g.P)[0],P(end)[1]-P(g.P)[1]);
+ if(Math.abs(g.dy)>.05){if(projectedLength>5)arr(g.P,end,C.mag,focus==='force'?5:4.1,ff);else if(ff>.8)endOn=Math.sign(V.dot(g.F,cam.eye));}else dot2(ctx,P(g.P),C.mag,7,ff);
+ lab(Math.abs(g.dy)>.05?end:g.P,`ΔY ${fmt(g.dy,1)} N${endOn>0?' ⊙':endOn<0?' ⊗':''}`,C.mag,-65,12,8,ff);
+ }
+ // Right-hand moment arcs are direction symbols, not angular deflections.
+ function moment(axis,base1,base2,val,revealVal,name,center,radius){
+ if(revealVal<=0)return;const a=ease(revealVal),mag=Math.abs(val);
+ if(mag<.035){lab(center,`${name} = 0`,C.violet,10,12,6,a);return}
+ const sign=Math.sign(val),sweep=sign*Math.PI*1.55*a,arc=worldArc(center,base1,base2,sweep,radius,36),pp=arc.map(P);
+ path2(ctx,pp,C.violet,3,[],.95);if(pp.length>2)arrow2(ctx,pp[pp.length-6],pp[pp.length-1],C.violet,3.4,.95);
+ const vecEnd=V.add(O,V.mul(axis,val*.0015*a));if(V.norm(V.sub(vecEnd,O))>.10)arr(O,vecEnd,C.violet,3.1,.85);
+ lab(arc[Math.floor(arc.length*.70)],`${name} ${fmt(val,1)} N·m`,C.violet,10,-24,7,a);
+ }
+ if(f4>0){moment(g.xs,YB,g.zs,g.L,f4,'ΔL',V.mul(g.xs,2.35),1.18);if(f4<1)line(g.H,g.P,C.amber,2.5,[3,4],.7*f4)}
+ if(f5>0){moment(g.zs,g.xs,YB,g.N,f5,'ΔN',V.mul(g.zs,1.55),1.58);if(f5<1)line(O,g.X,C.teal,2.8,[3,4],.8*f5)}
+ // Persistent physical anchors take visual priority.
+ dot2(ctx,P(O),C.ink,5);dot2(ctx,P(g.P),C.mag,5.4);
+ if(endOn){const [x,y]=P(g.P);ctx.save();ctx.beginPath();ctx.arc(x,y,10,0,2*Math.PI);ctx.fillStyle='#fff';ctx.fill();ctx.strokeStyle=C.mag;ctx.lineWidth=2.3;ctx.stroke();if(endOn>0)dot2(ctx,[x,y],C.mag,3.6);else{path2(ctx,[[x-4,y-4],[x+4,y+4]],C.mag,2);path2(ctx,[[x-4,y+4],[x+4,y-4]],C.mag,2)}ctx.restore()}
+ lab(O,'O · CG',C.ink,8,-26,10);lab(g.P,'P · 垂尾气动中心',C.mag,-86,-32,10);
+ labels.draw();
+ worldEvidence={viewport:[w,h],projected:{O:P(O),P:P(g.P),X:P(g.X),H:P(g.H),alphaRayA:P(V.mul(XB,2.5)),alphaRayB:P(V.mul(g.xs,2.5))},labelBoxes:labels.boxes.map(b=>({x:b.x,y:b.y,w:b.w,h:b.h})),scale:cam.scale};
+}
+let worldEvidence={};
+// Detail A: exact side projection of the same state, no separate angle or trigonometry.
+function drawSection(g){
+ const {ctx,w,h}=ctxFor($('sectionCanvas'));const f2=reveal(2),scale=Math.min((w-42)/12.5,(h-48)/6.4),origin=[w*.555,h*.56],project=p=>[origin[0]+p[0]*scale,origin[1]+p[2]*scale],P=project;
+ const labels=labeler(ctx,w,h,w<420?10:12,7),line=(a,b,c,wd=1.5,dash=[],op=1)=>path2(ctx,[P(a),P(b)],c,wd,dash,op),arr=(a,b,c,wd=2,op=1)=>arrow2(ctx,P(a),P(b),c,wd,op),lab=(p,t,c,dx,dy,pri=1,op=1)=>labels.add(P(p),t,c,dx,dy,pri,op);
+ // Outline body reference and fin, using the same mesh coordinates.
+ poly2(ctx,[[5.45,0,0],[4.3,0,-.54],[1.6,0,-.68],[-2.6,0,-.55],[-6.95,0,0],[-2.6,0,.55],[1.6,0,.68],[4.3,0,.53]].map(P),'#dce7ee88','#b4c7d3',.8);
+ poly2(ctx,finShape.map(([x,z])=>P([x,0,z])),'#e6c28c80','#bd9a62',.7);
+ line([-7.0,0,0],[3.2,0,0],C.gray,1.2,[4,4],.9);line([0,0,-3.2],[0,0,2.8],C.gray,1,[4,4],.65);
+ arr(O,V.mul(XB,3.2),C.gray,1.5);arr(O,V.mul(g.xs,3.6),C.blue,2);arr(O,V.mul(g.zs,2.6),C.blue,1.7);
+ lab([3.2,0,0],'xᵦ',C.gray,0,-18,3);lab(V.mul(g.xs,3.6),'xₛ',C.blue,0,8,4);lab(V.mul(g.zs,2.6),'zₛ',C.blue,6,1,2);
+ const arc=worldArc(O,XB,ZB,g.a,2.25);path2(ctx,arc.map(P),C.amber,2.5);if(Math.abs(g.a)<1e-7)dot2(ctx,P([2.25,0,0]),C.amber,3);lab(arc[20],`α ${fix(state.alpha,1)}°`,C.amber,1,-29,7);
+ line(O,g.B,C.gray,1.5,[4,4]);line(g.B,g.P,C.gray,1.5,[4,4]);lab(pt(O,g.B),'lᵥ',C.gray,-9,11,4);lab(pt(g.B,g.P),'zᵥ',C.gray,-31,-2,4);arr(O,g.P,C.blue,2.4);lab(pt(O,g.P),'r',C.blue,-10,-23,4);
+ if(f2>0){const t=ease(f2*1.7),a=ease((f2-.18)/.82);
+ line(g.P,V.mix(g.P,g.X,t),C.teal,1.5,[4,3],.9);line(g.P,V.mix(g.P,g.H,t),C.amber,1.5,[4,3],.8);
+ // B's projections identify contributions of l_v; P's projections complete the sum.
+ if(a>.35){line(g.B,g.D1,C.teal,1,[2,4],.56*a);line(g.B,g.H1,C.amber,1,[2,4],.50*a);dot2(ctx,P(g.D1),C.teal,2.8,a);dot2(ctx,P(g.H1),C.amber,2.8,a)}
+ arr(O,V.mix(O,g.X,a),C.teal,state.focus==='d'?4.5:3,.98);arr(O,V.mix(O,g.H,a),C.amber,state.focus==='h'?4.5:3,.98);
+ if(a>.75){dot2(ctx,P(g.X),C.teal,3.5,a);dot2(ctx,P(g.H),C.amber,3.5,a);rightAngle(ctx,p=>[...P(p),0],g.X,V.sub(O,g.X),V.sub(g.P,g.X),.24,C.teal,a);rightAngle(ctx,p=>[...P(p),0],g.H,V.sub(O,g.H),V.sub(g.P,g.H),.21,C.amber,a)}
+ lab(g.X,`X · d ${fix(g.d,2)}`,C.teal,-38,13,7,a);lab(g.H,`H · h ${fix(g.h,2)}`,C.amber,5,-23,7,a);
+ }
+ dot2(ctx,P(O),C.ink,4.4);dot2(ctx,P(g.P),C.mag,4.4);lab(O,'O',C.ink,5,8,10);lab(g.P,'P',C.mag,-24,-22,10);labels.draw();
+ ctx.fillStyle=C.muted;ctx.font='10px system-ui';ctx.fillText('xᵦ–zᵦ  平面 · +y 指向纸外（观察者）',9,14);
+}
+// Detail B: actual β angle at O, and a time history with t−τ and t at known samples.
+function drawLag(g){
+ const {ctx,w,h}=ctxFor($('lagCanvas'));const small=w<420,active=stage()>=3,alpha=active?1:.67;
+ ctx.save();ctx.globalAlpha=alpha;
+ const ox=35,oy=70,len=Math.min(w-75,250),a=g.betaNow,base=[ox+len,oy],tip=[ox+len*Math.cos(a),oy+len*Math.sin(a)];
+ ctx.font='600 11px system-ui';ctx.fillStyle=C.muted;ctx.fillText('O 点俯视稳定平面（+y 向下）',12,16);
+ arrow2(ctx,[ox,oy],base,C.blue,1.8,1);arrow2(ctx,[ox,oy],[ox,oy+45],C.gray,1.2,1);arrow2(ctx,[ox,oy],tip,C.mag,2.2,1);
+ const rr=Math.min(92,len*.48),arc=Array.from({length:30},(_,i)=>[ox+rr*Math.cos(a*i/29),oy+rr*Math.sin(a*i/29)]);path2(ctx,arc,C.amber,2.6);
+ dot2(ctx,[ox,oy],C.ink,4);ctx.fillStyle=C.ink;ctx.fillText('O',ox-16,oy-5);ctx.fillStyle=C.blue;ctx.fillText('xₛ',base[0]+4,base[1]-6);ctx.fillStyle=C.gray;ctx.fillText('+y',ox+5,oy+45);ctx.fillStyle=C.mag;ctx.fillText('V',tip[0]+4,tip[1]+11);ctx.fillStyle=C.amber;ctx.fillText('β = 8°',ox+rr-8,oy+28);
+ path2(ctx,[[12,126],[w-12,126]],'#d8e2e8',1);
+ ctx.fillStyle=C.muted;ctx.fillText('β 的时间历史 · 线性近似',12,144);
+ const x1=48,x2=w-29,y1=h-36,y2=163,tau=g.tau;const low=Math.min(g.betaNow,g.betaPast)-.7*D,high=Math.max(g.betaNow,g.betaPast)+.7*D;
+ const y=v=>y1-(v-low)/(high-low)*(y1-y2);const yp=y(g.betaPast),yn=y(g.betaNow);
+ path2(ctx,[[x1,y2],[x1,y1],[x2+6,y1]],C.gray,1.15);path2(ctx,[[x1,yp],[x2,yn]],C.blue,2.1);
+ path2(ctx,[[x1,yp],[x1,y1]],C.teal,1,[4,3]);path2(ctx,[[x2,yn],[x2,y1]],C.teal,1,[4,3]);
+ dot2(ctx,[x1,yp],C.teal,4.6);dot2(ctx,[x2,yn],C.blue,4.6);
+ ctx.font='600 11px system-ui';ctx.fillStyle=C.teal;ctx.fillText(fix(g.betaPast/D,2)+'°',x1+4,Math.max(y2+4,yp-9));
+ ctx.fillStyle=C.blue;ctx.textAlign='right';ctx.fillText(fix(g.betaNow/D,2)+'°',x2-5,Math.max(y2+4,yn-9));ctx.textAlign='left';
+ ctx.fillStyle=C.muted;ctx.fillText('t−τ',x1-9,y1+16);ctx.fillText('t',x2-3,y1+16);
+ const yy=y1+25;arrow2(ctx,[x1+12,yy],[x2-10,yy],C.teal,1.3,1);ctx.textAlign='center';ctx.fillStyle=C.teal;ctx.fillText('τ = '+fix(tau,3)+' s',(x1+x2)/2,yy-3);ctx.textAlign='left';
+ if(!active){ctx.fillStyle='#587386';ctx.font='10px system-ui';ctx.fillText('第 3 步将把这段历史接到 P 点侧力。',12,159)}
+ ctx.restore();
+}
+let currentLedger=null;
+function render(){if(!world.clientWidth)return;const g=ledger();currentLedger=g;updateUI(g);drawWorld(g);drawSection(g);drawLag(g)}
+let resizePending=false;new ResizeObserver(()=>{if(!resizePending){resizePending=true;requestAnimationFrame(()=>{resizePending=false;render()})}}).observe(world);
+window.addEventListener('resize',render);
+// Skill test hook: UI stage numbering is 1-based; phase 0 retains all preceding objects.
+window.lessonTest={
+ setStep(n){stop();state.testStep=clamp(n,1,5);state.time=state.testStep;render()},
+ setPhase(p){stop();state.time=state.testStep-1+Math.max(1e-5,clamp(p));render()},
+ setView(n){setView(n,false)},
+ setParams(p){for(const k of ['alpha','rate','gradient'])if(k in p){state[k]=+p[k];$(k).value=state[k]}render()},
+ getEvidence(){const g=ledger();return {step:stage(),time:state.time,retained:HANDOFF.filter(h=>h.toStep===stage()),state:{alpha:state.alpha,rate:state.rate,gradient:state.gradient,camera:{...state.cam}},geometry:g,visual:worldEvidence,visibleIds:['O','P','r','bodyAxes','stabilityAxes','alpha','lv','zv',...(reveal(2)>0?['X','H','d','h']:[]),...(reveal(3)>0?['beta','delay','Y']:[]),...(reveal(4)>0?['L']:[]),...(reveal(5)>0?['N']:[])]}}
+};
+render();
+</script>
+</body>
+</html>
