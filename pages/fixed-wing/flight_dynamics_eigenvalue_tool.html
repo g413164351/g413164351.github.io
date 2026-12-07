@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>特征根、运动响应与模态参数</title>
+<style>
+*{box-sizing:border-box} :root{--ink:#19333e;--muted:#647780;--line:#dce5e8;--green:#08877f;--accent:#08877f}
+body{margin:0;background:#f3f6f7;color:var(--ink);font:15px/1.6 system-ui,"Microsoft YaHei",sans-serif}
+main{max-width:1020px;margin:auto;padding:32px 20px}header{margin-bottom:20px}small{color:var(--green);font-weight:700;letter-spacing:1.8px}h1{font-size:clamp(25px,4vw,36px);margin:6px 0;line-height:1.2}p{margin:5px 0;color:var(--muted)}
+.panel,.notes{background:#fff;border:1px solid var(--line);border-radius:16px;padding:22px}
+.presets{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:20px;align-items:center}button{cursor:pointer;background:white;color:var(--ink);border:1px solid var(--line);border-radius:8px;font:inherit;font-size:12px;padding:7px 11px}button:hover,button[aria-pressed=true]{background:#e9f5f2;border-color:#8cbeb8;color:var(--green)}button:focus-visible,input:focus-visible{outline:3px solid #79b4e2;outline-offset:3px}
+.plots{display:grid;grid-template-columns:1fr 1.2fr;gap:12px}.plot{border:1px solid var(--line);border-radius:11px;padding:12px;min-width:0}.plot-title{font-weight:650;font-size:14px;display:flex;justify-content:space-between}.caption{font-size:11px;color:var(--muted);font-weight:400}svg{display:block;width:100%;height:auto}.legend{display:flex;flex-wrap:wrap;gap:12px;font-size:11px;color:var(--muted)}.legend span{display:flex;align-items:center;gap:4px}.swatch{width:18px;border-top:2px solid var(--accent)}.dash{border-top:2px dashed #9caab1}
+#root{font:30px Georgia,serif;text-align:center;color:var(--accent);margin:21px 0}.controls{display:grid;grid-template-columns:1fr 1fr;gap:20px 25px;padding-top:18px;border-top:1px solid var(--line)}.control:last-child{grid-column:1/-1}.label{display:flex;justify-content:space-between;font-size:14px;font-weight:650}.label output{font-variant-numeric:tabular-nums;font-size:17px}
+input[type=range]{width:100%;display:block;accent-color:var(--green);margin:13px 0 6px;cursor:pointer}.ticks{display:flex;justify-content:space-between;font-size:11px;color:var(--muted)}.ticks.sigma{position:relative}.ticks.sigma span:nth-child(2){position:absolute;left:66.6667%;transform:translateX(-50%)}.option{display:flex;justify-content:flex-end;align-items:center;font-size:12px;color:var(--muted);margin:12px 0;gap:5px}input[type=checkbox]{accent-color:var(--green)}
+.result{border-top:1px solid var(--line);padding-top:16px}#status{font-weight:750;color:var(--accent)}#detail{font-size:12px;color:var(--muted);margin-left:8px}#formula{text-align:center;font:clamp(22px,4vw,30px)/1.7 Georgia,serif;padding:18px 0}.metrics{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid var(--line);border-radius:10px}.metric{padding:12px;min-width:0}.metric+.metric{border-left:1px solid var(--line)}.metric b{display:block;font-size:21px;font-variant-numeric:tabular-nums}.metric div{font-size:12px;color:var(--muted)}.notes{margin-top:18px}.notes h2{font-size:17px;margin:0 0 10px}.notes p{font-size:13px;margin:8px 0}.notes strong{color:var(--ink)}.rules{display:grid;grid-template-columns:1fr 1fr;gap:10px 20px}.rule{border-top:1px solid var(--line);padding-top:10px;font-size:13px}.rule span{display:block;color:var(--muted)}footer{font-size:11px;color:var(--muted);margin-top:16px}
+@media(max-width:700px){main{padding:20px 12px}.panel,.notes{padding:14px}.plots,.controls,.rules{grid-template-columns:1fr}.control:last-child{grid-column:auto}.metric{padding:9px 7px}.metric b{font-size:17px}.metric div{font-size:10px}}
+
+/* Modal parameter extension — retains the original two plots and input ranges. */
+.metrics{gap:1px;background:var(--line);overflow:hidden;border:1px solid var(--line);grid-template-columns:repeat(3,minmax(0,1fr))}
+.metric{background:#fff;padding:13px 14px}
+.metric+.metric{border-left:0}
+.metric.primary{background:#f0f8f6}
+.metric.primary b{color:var(--accent)}
+.metric b{font-size:clamp(19px,2.5vw,25px);overflow-wrap:anywhere}
+.metric .sub{font-size:11px;margin-top:4px;color:var(--muted)}
+.modal-title{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:4px;margin:22px 0 10px}
+.modal-title h2{font-size:16px;margin:0}
+.geometry{display:grid;grid-template-columns:1fr 1.05fr;gap:18px;align-items:center;border:1px solid var(--line);border-radius:11px;padding:16px;margin-top:12px}
+.geometry h3{margin:0 0 6px;font-size:14px}
+.geometry .caption{margin-top:4px}
+.equation{font:clamp(17px,2.2vw,22px)/1.7 Georgia,serif;margin:7px 0;color:var(--ink);overflow-wrap:anywhere}
+.geometry-notes p{font-size:12px;margin:7px 0}
+.geometry-notes strong{color:var(--ink)}
+#modeBoundary{margin:10px 0 0;font-size:12px;color:var(--muted)}
+.geometry[hidden]{display:none}
+@media(max-width:700px){.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.metric{padding:11px 10px}.geometry{grid-template-columns:1fr;padding:12px;gap:9px}.metric div{font-size:11px}.metric b{font-size:19px}}
+
+/* Subtle fluorescent highlighting; inherits the surrounding font and size. */
+mark.study-highlight{
+  color:inherit;
+  background:linear-gradient(transparent 22%,#fff0a1 22%,#fff0a1 94%,transparent 94%);
+  padding:0 .12em;
+  -webkit-box-decoration-break:clone;
+  box-decoration-break:clone;
+}
+
+/* V6: integrate the complex-root response into the existing teaching flow. */
+.controls .control:last-child{grid-column:auto}
+.response-note{font-size:13px;color:var(--muted);text-align:center;margin:0 0 12px}
+.response-note .inline-equation{color:var(--ink)}
+.response-note[hidden]{display:none}
+.phase-note{font-size:11px;color:var(--muted);margin:3px 0 0}
+input:disabled{opacity:.45;cursor:default}
+.notes details{border-top:1px solid var(--line);margin-top:12px;padding-top:10px}
+.notes summary{cursor:pointer;font-size:13px;color:var(--ink);font-weight:600}
+.notes .derivation{margin:8px 0;padding-left:12px;border-left:2px solid var(--line)}
+.notes .derivation p{overflow-wrap:anywhere}
+.mode-compare{border:1px solid var(--line);border-radius:11px;padding:12px;margin:10px 0}
+.mode-compare .plot-title{font-size:13px;font-weight:600;margin:4px 0 0}
+.mode-compare .plot-title:not(:first-child){margin-top:9px}
+.mode-compare svg{max-height:145px}
+@media(max-width:700px){.response-note{text-align:left}}
+</style></head>
+<body><main>
+<header><small>FLIGHT DYNAMICS / 01</small><h1>特征根、运动响应与模态参数</h1><p>拖动实部与虚部，观察极点、时间响应、自然频率与阻尼比的实时联系。</p></header>
+<section class="panel">
+<div class="presets"><span class="caption">典型模态：</span><button data-p="short">短周期示例</button><button data-p="long">长周期示例</button><button data-p="dutch">荷兰滚示例</button><button data-p="roll">滚转示例</button><button data-p="spiral">螺旋发散示例</button><button data-p="neutral">等幅振荡</button><button data-p="unstable">发散振荡</button><button data-p="real">负实根</button><button data-p="positive">正实根</button><button id="reset">↺ 恢复初始</button></div>
+<div class="plots">
+<div class="plot"><div class="plot-title">Complex plane <span class="caption">复平面</span></div><svg id="plane" viewBox="0 0 400 300" role="img" aria-label="特征根位置"></svg><div class="caption">横轴：实部 σ · 纵轴：虚部 ±ωd（两轴刻度不同；等比例几何图见下方）</div></div>
+<div class="plot"><div class="plot-title">Time response <span class="caption">时间响应</span></div><svg id="response" viewBox="0 0 480 300" role="img" aria-label="归一化时间响应"></svg><div class="legend"><span><i class="swatch"></i>响应 x(t)</span><span id="envLegend"><i class="swatch dash"></i>指数包络</span><span>纵轴自动缩放</span></div></div>
+</div>
+<div id="root">λ = −0.8 ± 1.4j</div>
+<div class="controls">
+<div class="control"><div class="label"><label for="sigma">实部 σ（衰减 / 发散）</label><output id="sv"></output></div><input id="sigma" type="range" min="-1" max="0.5" step="0.01" value="-0.8"><div class="ticks sigma"><span>−1</span><span>0</span><span>0.5</span></div></div>
+<div class="control"><div class="label"><label for="omega">虚部大小 ωd（实际振荡角频率）</label><output id="wv"></output></div><input id="omega" type="range" min="0" max="6" step="0.01" value="1.4"><div class="ticks"><span>0</span><span>3</span><span>6</span></div></div>
+<div class="control"><div class="label"><label for="phase">初相位 φ（振荡从哪里开始）</label><output id="pv">0°</output></div><input id="phase" type="range" min="-180" max="180" step="5" value="0"><div class="ticks"><span>−180°</span><span>0°</span><span>180°</span></div><p class="phase-note" id="phaseNote">相位改变初始状态，不改变极点、周期或包络。</p></div>
+<div class="control"><div class="label"><label for="duration">观察时长</label><output id="tv"></output></div><input id="duration" type="range" min="2" max="120" step="1" value="12"><div class="ticks"><span>2 s</span><span>61 s</span><span>120 s</span></div></div>
+</div>
+<div class="option"><input id="env" type="checkbox" checked><label for="env">显示指数包络线</label></div>
+<div class="result"><div aria-live="polite"><span id="status"></span><span id="detail"></span></div><div id="formula"></div>
+<div class="response-note" id="responseNote">
+ <span class="inline-equation">一般形式：x(t) = C<mark class="study-highlight">e<sup>σt</sup></mark><mark class="study-highlight">cos(ω<sub>d</sub>t + φ)</mark></span><br>
+ 实部 σ 控制指数包络 ±Ce<sup>σt</sup>，虚部 ω<sub>d</sub> 控制振荡周期；C 和 φ 由模态激发程度及初始条件决定。<br>
+ 课件中的 n 对应 σ，ω 对应 ω<sub>d</sub>；本图取 C = 1。
+</div>
+<div class="modal-title"><h2>实时模态参数</h2><span class="caption">对于共轭复根 <mark class="study-highlight">λ = σ ± jω<sub>d</sub></mark>，参数可直接计算</span></div>
+<div class="metrics">
+ <div class="metric"><div>自然角频率 ω<sub>n</sub></div><b id="natural"></b><div><mark class="study-highlight">ω<sub>n</sub> = √(σ² + ω<sub>d</sub>²)</mark></div><div class="sub">二阶模态的固有时间尺度</div></div>
+ <div class="metric"><div>阻尼比 ζ</div><b id="damping"></b><div><mark class="study-highlight">ζ = −σ / √(σ² + ω<sub>d</sub>²)</mark></div><div class="sub" id="dampingHint"></div></div>
+ <div class="metric"><div>实际振荡角频率 ω<sub>d</sub></div><b id="damped"></b><div id="hz"></div><div class="sub">共轭复根虚部的绝对值</div></div>
+ <div class="metric"><div>振荡周期 T</div><b id="period"></b><div>2π / ωd</div><div class="sub">虚部越小，振荡周期越长</div></div>
+ <div class="metric"><div>指数时间尺度 τ</div><b id="tau"></b><div>1 / |σ|</div><div class="sub" id="tauHint"></div></div>
+ <div class="metric"><div id="ampLabel"></div><b id="ampTime"></b><div>ln 2 / |σ|</div><div class="sub">实部决定包络变化速度（不是阻尼比单独决定）</div></div>
+</div>
+<p id="modeBoundary"></p>
+<div id="geometryPanel" class="geometry">
+ <div><h3>特征根几何关系 · 等比例坐标</h3>
+ <svg id="geometryPlot" viewBox="0 0 340 220" role="img" aria-label="自然频率和阻尼比的等比例特征根几何图"></svg>
+ <div class="caption">两轴单位长度相同，视图随 ωn 自动缩放；不同状态的屏幕距离不可直接比较。</div></div>
+ <div class="geometry-notes"><h3>由极点还原二阶模态</h3>
+ <div class="equation">λ² − 2σλ + (σ² + ωd²) = 0</div>
+ <div class="equation">λ² + 2ζωnλ + ωn² = 0</div>
+ <div class="equation" id="modalPolynomial"></div>
+ <p><mark class="study-highlight">ω<sub>n</sub> = |λ|</mark>，即原点到特征根的距离。</p>
+ <p><mark class="study-highlight">ζ = cos θ = −σ / ω<sub>n</sub></mark>，θ 是从负实轴到上方特征根的夹角。</p>
+ <p>当前 θ = <strong id="angle"></strong>；ζω<sub>n</sub> = <strong id="decayRate"></strong>（有符号衰减率）。</p>
+ <p><mark class="study-highlight">σ = −ζω<sub>n</sub></mark>，<mark class="study-highlight">ω<sub>d</sub> = ω<sub>n</sub>√(1 − ζ²)</mark>。</p>
+ <p>因此响应也可写为 x(t) = Ce<sup>−ζω<sub>n</sub>t</sup> cos(ω<sub>n</sub>√(1 − ζ²)t + φ)，适用于共轭复根。</p>
+ <p>实部越负，衰减越快；<mark class="study-highlight">阻尼比越大并不必然意味着按时间衰减越快。</mark></p>
+ </div>
+</div>
+</div></section>
+<section class="notes"><h2>复习要点</h2><p>自由运动方程 <strong>ẋ = Ax</strong>，设模态解 x = ve<sup>λt</sup>，得到 (λI − A)v = 0；非零模态要求 det(λI − A) = 0。</p>
+<p>根据欧拉公式 e<sup>jω<sub>d</sub>t</sup> = cos(ω<sub>d</sub>t) + j sin(ω<sub>d</sub>t)，一对共轭复根 λ = σ ± jω<sub>d</sub> 对应的实响应分量为 <mark class="study-highlight">x(t) = Ce<sup>σt</sup>cos(ω<sub>d</sub>t + φ)</mark>：指数包络与周期振荡相乘。</p>
+<details><summary>复根为什么对应振荡？（展开推导）</summary>
+ <div class="derivation">
+  <p>① 课件写作 λ<sub>1,2</sub> = n ± iω，此处沿用页面符号 σ、ω<sub>d</sub> 和 j。</p>
+  <p>② x(t) = a₁e<sup>(σ+jω<sub>d</sub>)t</sup> + a₂e<sup>(σ−jω<sub>d</sub>)t</sup></p>
+  <p>③ = e<sup>σt</sup>[a₁e<sup>jω<sub>d</sub>t</sup> + a₂e<sup>−jω<sub>d</sub>t</sup>]。共同的实指数项已经被提取出来。</p>
+  <p>④ 为得到实响应，令 a₁ = a + jb，a₂ = a − jb（a、b 为实数）。利用欧拉公式，得 x(t) = 2e<sup>σt</sup>[a cos(ω<sub>d</sub>t) − b sin(ω<sub>d</sub>t)]。</p>
+  <p>⑤ 由辅助角公式，得 x(t) = 2√(a² + b²)e<sup>σt</sup>cos(ω<sub>d</sub>t + φ)，其中 C = 2√(a² + b²)，非零幅值时 φ = atan2(b,a)。</p>
+  <p>⑥ 若记为 e<sup>σt</sup>[C₁cos(ω<sub>d</sub>t) + C₂sin(ω<sub>d</sub>t)]，则 C₁ = C cosφ，C₂ = −C sinφ。对单个标量模态响应，x(0) = C cosφ，ẋ(0) = C(σ cosφ − ω<sub>d</sub> sinφ)。</p>
+  <p>注：课件截图的中间正弦项似乎多写了 i；这里按实数 a、b 与共轭系数的标准推导书写。以上是单个状态分量的一对复根贡献，而非整个飞机状态向量的完整解。</p>
+ </div>
+</details>
+<div class="rules"><div class="rule"><strong>σ &lt; 0：衰减</strong><span>实部越负，指数衰减越快。</span></div><div class="rule"><strong>σ &gt; 0：发散</strong><span>只要有一个正实部特征根，整个系统就不稳定。</span></div><div class="rule"><strong>σ = 0：无指数衰减或增长</strong><span>单个纯虚根模态等幅振荡；整体稳定性还需考虑重根结构。</span></div><div class="rule"><strong>ω 越大：振荡越快</strong><span>ω = 0 时展示单个实根，而非一对重根。</span></div></div>
+<p><strong>飞机的两个四阶模型：</strong>常规固定翼飞机在典型飞行状态下，纵向四阶模型通常分为短周期与长周期（2 + 2）；横航向四阶模型通常分为荷兰滚、滚转与螺旋（2 + 1 + 1）。三个振荡模态分别使用各自的 ωn 与 ζ；两个一阶实根模态通常使用时间常数、半衰时间或倍增时间。模态结构并非对所有飞机和飞行状态都成立。</p>
+<p><strong>长周期与主导极点：</strong><mark class="study-highlight">长周期是因为虚部小；后期占主导是因为实部更接近零、衰减更慢。</mark> 两者不是同一回事。典型飞机的短周期模态很快消失，而长周期模态往往主导后期自由响应。</p>
+<details id="dominantDetails"><summary>观察短周期与长周期叠加（四阶系统示例）</summary>
+ <p>短周期：λ = −0.8 ± 3j；长周期：λ = −0.025 ± 0.3j。这里假设两个模态均被激发，均取单位初始包络和零初相位。</p>
+ <p>x(t) = e<sup>−0.8t</sup>cos(3t) + e<sup>−0.025t</sup>cos(0.3t)</p>
+ <div class="mode-compare">
+  <div class="plot-title">Short period <span class="caption">短周期</span></div>
+  <svg id="shortCompare" viewBox="0 0 480 120" role="img" aria-label="短周期模态"></svg>
+  <div class="plot-title">Phugoid <span class="caption">长周期</span></div>
+  <svg id="longCompare" viewBox="0 0 480 120" role="img" aria-label="长周期模态"></svg>
+  <div class="plot-title">Combined response <span class="caption">两个模态叠加</span></div>
+  <svg id="sumCompare" viewBox="0 0 480 120" role="img" aria-label="四阶系统两个模态的叠加响应"></svg>
+  <div class="caption">相同时间轴与幅值刻度，0–60 s。教学示例，非实际飞机数据。</div>
+ </div>
+ <p>短周期半衰时间约 0.87 s，长周期约 27.73 s。短周期项衰减后，可用长周期项近似描述该示例的后期响应，这就是主导极点近似与降阶思想。</p>
+ <p>注意：主导后期响应不等于对飞行品质最重要。能否在某个状态量中看到长周期模态，还取决于特征向量、所观测的状态量和初始扰动。</p>
+</details>
+<p><strong>稳定性判断：</strong>只有所有特征根实部严格为负，整个连续时间线性系统才渐近稳定。单一模态的稳定性不能代替整个系统的稳定性。</p>
+<p><strong>说明：</strong>主图展示单模态示例 x(t) = e<sup>σt</sup>cos(ω<sub>d</sub>t + φ)，固定初始包络幅值 C = 1，默认 φ = 0（此时 x(0) = 1）。初相位改变时 x(0) = cosφ；单个实根模式固定为 x(t) = e<sup>σt</sup>。真实飞机响应还取决于其他模态、特征向量和初始条件。所有飞行模态预设仅为教学示例，不代表真实飞机数据；ωn 和 ζ 仅在 ωd &gt; 0 的共轭复根模式下显示。ωd = 0 时，本工具按单个实根处理，不把它误认为临界阻尼重根。</p></section>
+<footer>QuickStudy · 飞行动力学 / 特征根与模态分析 · 单文件 HTML · 无需联网</footer>
+</main>
+<script>
+"use strict";
+const $=id=>document.getElementById(id), inputs=[$("sigma"),$("omega"),$("duration")];
+const presets={short:[-.8,3,10],long:[-.02,.15,120],dutch:[-.25,1.4,20],roll:[-.9,0,10],spiral:[.02,0,120],neutral:[0,2.7,8],unstable:[.2,2.7,8],real:[-.5,0,10],positive:[.2,0,10],initial:[-.8,1.4,12]};
+const colors={stable:"#08877f",unstable:"#bf453b",neutral:"#a66d20",axis:"#87969d",grid:"#dce5e8",text:"#647780"};
+function num(n,d=2){if(Math.abs(n)<1e-12)n=0;return (Math.abs(n)>=10000||(n!==0&&Math.abs(n)<.001)?n.toExponential(1):String(Number(n.toFixed(d)))).replace(/-/g,"−")}
+function line(x,y,X,Y,c=colors.grid,w=1,d=""){return `<line x1="${x}" y1="${y}" x2="${X}" y2="${Y}" stroke="${c}" stroke-width="${w}" stroke-dasharray="${d}"/>`}
+function text(x,y,label,anchor="middle",c=colors.text,size=11){return `<text x="${x}" y="${y}" text-anchor="${anchor}" fill="${c}" font-family="system-ui,sans-serif" font-size="${size}">${label}</text>`}
+function cross(x,y,c){return line(x-5,y-5,x+5,y+5,c,3)+line(x-5,y+5,x+5,y-5,c,3)}
+function plane(s,w,c){
+ const l=38,r=372,t=20,b=254,X=v=>l+(v+1.2)/2.4*(r-l),Y=v=>b-(v+6.5)/13*(b-t);
+ let h=`<rect x="${l}" y="${t}" width="${X(0)-l}" height="${b-t}" fill="#eaf5f2"/><rect x="${X(0)}" y="${t}" width="${r-X(0)}" height="${b-t}" fill="#fbefed"/>`;
+ for(const v of [-1,-.5,0,.5,1])h+=line(X(v),t,X(v),b,v===0?colors.axis:colors.grid,v===0?1.5:1)+text(X(v),b+16,num(v));
+ for(const v of [-6,-4,-2,0,2,4,6])h+=line(l,Y(v),r,Y(v),v===0?colors.axis:colors.grid,v===0?1.5:1)+text(l-7,Y(v)+4,num(v),"end");
+ h+=text(r,Y(0)-8,"Re","end")+text(X(0)+8,t+12,"Im","start");
+ h+=cross(X(s),Y(w),c);
+ if(w>0)h+=line(X(s),Y(w),X(s),Y(-w),c,1,"4 4")+cross(X(s),Y(-w),c);
+ h+=text((l+X(0))/2,288,"Stable region","middle",colors.stable,12)+text((r+X(0))/2,288,"Unstable region","middle",colors.unstable,12);
+ $("plane").innerHTML=h;
+}
+function response(s,w,T,c,phi=0){
+ const l=67,r=463,t=20,b=254,peak=Math.exp(Math.max(0,s*T)),limit=peak*1.13,X=v=>l+(r-l)*v/T,Y=v=>(t+b)/2-v/limit*(b-t)/2;
+ let h=`<defs><clipPath id="clip"><rect x="${l}" y="${t}" width="${r-l}" height="${b-t}"/></clipPath></defs>`;
+ for(const f of [-1,-.5,0,.5,1]){let v=f*peak;h+=line(l,Y(v),r,Y(v),f===0?colors.axis:colors.grid,f===0?1.5:1)+text(l-7,Y(v)+4,num(v),"end",colors.text,10)}
+ for(let k=0;k<=4;k++){let v=T*k/4;h+=line(X(v),t,X(v),b,k===0?colors.axis:colors.grid)+text(X(v),b+16,num(v))}
+ h+=text(l-5,12,"x(t)","end")+text(r,288,"t (s)","end");
+ const N=Math.max(500,Math.ceil(w*T*5)),path=fn=>{let a="";for(let k=0;k<=N;k++){let v=T*k/N;a+=(k===0?"M":"L")+X(v).toFixed(2)+","+Y(fn(v)).toFixed(2)+" "}return a};
+ h+='<g clip-path="url(#clip)">';
+ if(w>0&&$("env").checked)for(const sign of [-1,1])h+=`<path d="${path(v=>sign*Math.exp(s*v))}" fill="none" stroke="#9caab1" stroke-width="1.5" stroke-dasharray="5 4"/>`;
+ h+=`<path d="${path(v=>Math.exp(s*v)*Math.cos(w*v+phi))}" fill="none" stroke="${c}" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/></g><circle cx="${X(0)}" cy="${Y(Math.cos(phi))}" r="3" fill="${c}"/>`;
+ $("response").innerHTML=h;
+}
+function geometry(s,w,c){
+ const wn=Math.hypot(s,w), oX=170,oY=111,R=78,scale=R/wn,
+ X=oX+s*scale,Y=oY-w*scale,Y2=oY+w*scale,
+ theta=Math.acos(Math.max(-1,Math.min(1,-s/wn))), rr=29;
+ let h=`<circle cx="${oX}" cy="${oY}" r="${R}" fill="none" stroke="#dce5e8" stroke-dasharray="4 5"/>`;
+ h+=line(25,oY,315,oY,colors.axis,1.3)+line(oX,10,oX,211,colors.axis,1.3);
+ h+=text(315,oY-8,"Re","end")+text(oX+8,16,"Im","start");
+ h+=line(oX,oY,X,Y2,c,1,"4 4")+cross(X,Y2,c);
+ h+=line(X,Y,X,oY,"#a66d20",1.4,"4 3")+line(X,Y,oX,Y,"#a66d20",1.4,"4 3");
+ h+=line(oX,oY,X,Y,c,2.5)+cross(X,Y,c);
+ h+=`<path d="M${oX-rr},${oY} A${rr},${rr} 0 0 1 ${oX-rr*Math.cos(theta)},${oY-rr*Math.sin(theta)}" stroke="#08877f" stroke-width="1.8" fill="none"/>`;
+ // Place labels on opposite sides of the construction to reduce collisions.
+ const labelX=(oX+X)/2 + (s<=0?-14:14);
+ h+=text(labelX,(oY+Y)/2-9,"ωn",s<=0?"end":"start",c,14);
+ h+=text(oX+(s<=0?11:-11),(oY+Y)/2+4,"ωd",s<=0?"start":"end","#a66d20",13);
+ h+=text((oX+X)/2,oY+18,"σ","middle","#a66d20",12);
+ h+=text(oX-41*Math.cos(theta/2),oY-41*Math.sin(theta/2)-4,"θ","middle",colors.text,13);
+ h+=`<circle cx="${oX}" cy="${oY}" r="2.4" fill="${colors.axis}"/>`;
+ h+=text(oX+9,oY+13,"0","start",colors.text,10);
+ $("geometryPlot").innerHTML=h;
+}
+function render(){
+ const [s,w,T]=inputs.map(el=>Number(el.value)),c=colors[s<0?"stable":s>0?"unstable":"neutral"];
+ document.documentElement.style.setProperty("--accent",c);
+ $("sv").textContent=num(s);$("wv").textContent=num(w);$("tv").textContent=T+" s";
+ $("root").textContent="λ = "+num(s)+(w>0?" ± "+num(w)+"j":"");
+ const deg=w>0?Number($("phase").value):0, phi=deg*Math.PI/180;
+ $("phase").disabled=w===0;
+ $("pv").textContent=w>0?num(deg)+"°":"—";
+ $("phaseNote").textContent=w>0?"相位改变初始状态，不改变极点、周期或包络。":"单个实根不使用振荡初相位。";
+ $("responseNote").hidden=w===0;
+ const ex=s===0?"":`e<sup>${s===-1?"−":num(s)}t</sup>`,tr=w===0?"":`cos(${w===1?"":num(w)}t${deg===0?"":(deg>0?" + ":" − ")+num(Math.abs(phi),3)})`;
+ $("formula").innerHTML="x(t) = "+([ex,tr].filter(Boolean).join(" ")||"1");
+ $("status").textContent=w===0?(s<0?"非振荡衰减":s>0?"非振荡发散":"常值响应"):(s<0?"衰减振荡":s>0?"发散振荡":"等幅振荡");
+ $("detail").textContent=s<0?"实部为负，指数包络逐渐减小。":s>0?"实部为正，指数包络逐渐增大。":"实部为零，无指数衰减或增长。";
+ $("period").textContent=w>0?num(2*Math.PI/w)+" s":"不振荡";
+ $("ampLabel").textContent=s<0?"振幅减半时间":s>0?"振幅加倍时间":"振幅变化";
+ $("ampTime").textContent=s===0?"不变":num(Math.LN2/Math.abs(s))+" s";
+ const wn=Math.hypot(s,w), oscillatory=w>0, z=oscillatory?-s/wn:0;
+ $("natural").textContent=oscillatory?num(wn,6)+" rad/s":"—";
+ $("damping").textContent=oscillatory?num(z,6):"—";
+ $("dampingHint").textContent=oscillatory?(s<0?"正阻尼 · 衰减振荡":s>0?"负阻尼 · 发散振荡":"零阻尼 · 等幅振荡"):"单个实根不定义二阶阻尼比";
+ $("damped").textContent=oscillatory?num(w,3)+" rad/s":"0 rad/s";
+ $("hz").textContent="f = "+num(w/(2*Math.PI),4)+" Hz";
+ $("tau").textContent=s===0?"∞":num(1/Math.abs(s),3)+" s";
+ $("tauHint").textContent=s<0?"包络降为初值的 1/e":s>0?"包络增为初值的 e 倍":"无指数衰减或增长";
+ $("modeBoundary").textContent=oscillatory?"当前为一对共轭复根：自然频率、阻尼比与振荡周期均属于这一模态，不代表整个四阶系统。":s===0?"当前为单个零特征根：常值模态，无振荡、无指数衰减；需结合其他根及重根结构判断系统稳定性。":"当前按单个实根展示：属于一阶非振荡模态，主要评价指数时间尺度和半衰/倍增时间。不能仅凭此根确定二阶自然频率和阻尼比。";
+ $("geometryPanel").hidden=!oscillatory;
+ if(oscillatory){
+   const a=-2*s,b=wn*wn;
+   $("modalPolynomial").textContent="λ²"+(a===0?"":(a>0?" + ":" − ")+num(Math.abs(a),4)+"λ")+" + "+num(b,5)+" = 0";
+   $("angle").textContent=num(Math.acos(Math.max(-1,Math.min(1,z)))*180/Math.PI,2)+"°";
+   $("decayRate").textContent=num(-s,3)+" s⁻¹";
+   geometry(s,w,c);
+ }
+ $("env").disabled=w===0;$("envLegend").style.display=w>0&&$("env").checked?"flex":"none";
+ document.querySelectorAll("[data-p]").forEach(b=>{const p=presets[b.dataset.p];b.setAttribute("aria-pressed",String(p[0]===s&&p[1]===w&&p[2]===T&&deg===0))});
+ plane(s,w,c);response(s,w,T,c,phi);
+}
+function apply(name){presets[name].forEach((v,i)=>inputs[i].value=String(v));$("phase").value="0";render()}
+inputs.forEach(el=>el.addEventListener("input",render));$("phase").addEventListener("input",render);$("env").addEventListener("change",render);
+document.querySelectorAll("[data-p]").forEach(b=>b.addEventListener("click",()=>apply(b.dataset.p)));
+$("reset").addEventListener("click",()=>{$("env").checked=true;apply("initial")});
+function renderComparison(){
+ const short=t=>Math.exp(-.8*t)*Math.cos(3*t),long=t=>Math.exp(-.025*t)*Math.cos(.3*t);
+ const l=34,r=466,t=8,b=88,X=v=>l+(r-l)*v/60,Y=v=>(t+b)/2-v*19;
+ for(const [id,fn,c] of [["shortCompare",short,"#4278a5"],["longCompare",long,"#a66d20"],["sumCompare",v=>short(v)+long(v),colors.stable]]){
+   let h="";
+   for(const v of [-2,0,2])h+=line(l,Y(v),r,Y(v),v===0?colors.axis:colors.grid)+text(l-6,Y(v)+4,num(v),"end",colors.text,10);
+   for(let v=0;v<=60;v+=10)h+=line(X(v),t,X(v),b,v===0?colors.axis:colors.grid)+text(X(v),b+14,num(v),"middle",colors.text,10);
+   let d="";
+   for(let k=0;k<=1800;k++){const v=k/30;d+=(k===0?"M":"L")+X(v).toFixed(2)+","+Y(fn(v)).toFixed(2)+" "}
+   h+=`<path d="${d}" fill="none" stroke="${c}" stroke-width="1.7" stroke-linejoin="round"/>`;
+   h+=text((l+r)/2,116,"Time (s)","middle",colors.text,10);
+   $(id).innerHTML=h;
+ }
+}
+renderComparison();render();
+</script></body></html>
